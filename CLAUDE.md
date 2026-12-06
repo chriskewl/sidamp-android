@@ -56,7 +56,9 @@ Use American spelling everywhere, on-screen text included.
 ## Test files (ask Chris for them) and what they must do
 - `ROLLCALL8.SAX` (in `test-songs/`, attached to test releases): 8 parts, 10 bars of 120 ticks (20 s at 60 calls/s). Bar k = part k alone (C4 E4 G4 C5 E5 G5
   C6 E6, pulse), alternating left/right; bars 9-10 = all eight as a C major chord. Already plays right here.
-- `SIDAMPANTHEM.SAX` (Chris's anthem, fixed .STR; the built-in demo): stereo + lyrics + Koala (DJ Wags); all six voices end together at tick 3840.
+- Built-in demos (`app/src/main/assets/demo/`, in this order at the top of the playlist): `SIDAmp Anthem.sax` and
+  `Johnny B Goode.sax` (re-saved with LN in player calls).
+- `SIDAMPANTHEM.SAX` (Chris's anthem, fixed .STR; built-in demo 1): stereo + lyrics + Koala (DJ Wags); all six voices end together at tick 3840.
 - The nine .SAX test songs (CHERRYBOMB, DIEDINYOUR, FASTCAR, GYPSY, HAZYSHADEOF, HERECOMES, IGETWEAK,
   JOHNNYBGOODE, VAN HALEN) - mono and stereo, most with lyrics; `FASTCAR.SAX` carries a Koala picture (DJ Wags,
   Chris's character).

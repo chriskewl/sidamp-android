@@ -151,24 +151,32 @@ class SongRepository(val appContext: Context) {
         else -> 1.00
     }
 
+    /** Built-in songs, in playlist order. They always sit at the top of the list. */
+    private val builtInDemos = listOf("SIDAmp Anthem.sax", "Johnny B Goode.sax")
+
     private fun loadBuiltInDemo() {
-        runCatching {
-            val demoBytes = appContext.assets.open("demo/sidampanthem.sax").use { it.readBytes() }
-            val meta = SaxParser.parse(demoBytes, metadataOnly = true).getOrThrow()
-            val demoTrack = PlayableTrack(
-                id = "asset://demo/sidampanthem.sax",
-                title = meta.tags["TI"] ?: "SIDAmp Anthem",
-                artist = meta.tags["AR"] ?: "Chris Kewl & Mr. Meeseeks",
-                album = meta.tags["AL"] ?: "SIDAmp Official Soundtrack",
-                folderLabel = "Built-In Demo",
-                declaredParts = meta.declaredParts,
-                hasLyrics = meta.hasLyricsFlag,
-                durationMs = meta.durationMs(),
-                isSax = true,
-                loader = { SaxParser.parse(demoBytes, metadataOnly = false).getOrThrow() }
-            )
-            addOrReplaceTracks(listOf(demoTrack))
+        val demos = builtInDemos.mapNotNull { file ->
+            runCatching {
+                val bytes = appContext.assets.open("demo/$file").use { it.readBytes() }
+                val meta = SaxParser.parse(bytes, metadataOnly = true).getOrThrow()
+                PlayableTrack(
+                    id = "asset://demo/$file",
+                    title = meta.tags["TI"] ?: file.removeSuffix(".sax"),
+                    artist = meta.tags["AR"] ?: "",
+                    album = meta.tags["AL"] ?: "SIDAmp Demo Songs",
+                    folderLabel = "Built-In Demo",
+                    declaredParts = meta.declaredParts,
+                    hasLyrics = meta.hasLyricsFlag,
+                    durationMs = meta.durationMs(),
+                    isSax = true,
+                    loader = { SaxParser.parse(bytes, metadataOnly = false).getOrThrow() }
+                )
+            }.getOrNull()
         }
+        if (demos.isEmpty()) return
+        // Demos first, then whatever the user has added, keeping both orders.
+        val demoIds = demos.map { it.id }.toSet()
+        _tracks.value = demos + _tracks.value.filter { it.id !in demoIds }
     }
 
     suspend fun importSingleUri(uri: Uri): PlayableTrack? = withContext(Dispatchers.IO) {
