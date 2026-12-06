@@ -1,0 +1,6 @@
+Release Candidate 2 (1.0R2) of SIDAmp for Android:
+- Fixed 60 Hz Sidplayer CIA timer pacing on both PAL & NTSC crystal modes and JIF-aware progress bar timing.
+- Smart Acoustic Gap Killer (Strict 0s, Natural +1s, Relaxed +2s, or Full HLT) that listens for SID ADSR release fadeouts.
+- Bundled 40-column C64 PETSCII font for crisp vector Title Cards and nostalgic Lyrics (plus Modern & Monochrome White options).
+- Full Android & Android Auto AudioFocus, navigation ducking, headphone unplug pause, and ContentProvider cover art.
+- Updated bundled stereo demo ("SIDAmp Anthem") + complete C64 About, Greetz, Testers & Jerry Roth (Dr. J) tribute.

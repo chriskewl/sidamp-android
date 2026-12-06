@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Strictly local playback permissions: ZERO internet or tracking permissions -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application
+        android:allowBackup="true"
+        android:appCategory="audio"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SIDAmp">
+
+        <!-- Android Auto Media Declaration -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Voice search trigger from Android Auto / Assistant -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <!-- Direct file associations for .sax, .mus, .d64, .d71, .d81, .dnp -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.sax" />
+                <data android:pathPattern=".*\\.SAX" />
+                <data android:pathPattern=".*\\.mus" />
+                <data android:pathPattern=".*\\.MUS" />
+                <data android:pathPattern=".*\\.d64" />
+                <data android:pathPattern=".*\\.D64" />
+                <data android:pathPattern=".*\\.d71" />
+                <data android:pathPattern=".*\\.D71" />
+                <data android:pathPattern=".*\\.d81" />
+                <data android:pathPattern=".*\\.D81" />
+                <data android:pathPattern=".*\\.dnp" />
+                <data android:pathPattern=".*\\.DNP" />
+            </intent-filter>
+        </activity>
+
+        <!-- Jetpack Media3 MediaLibraryService for Background Audio & Android Auto -->
+        <service
+            android:name=".media.SidMediaService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- Local ContentProvider serving Koala/Doodle/PETSCII album artwork to Android Auto -->
+        <provider
+            android:name=".media.SidArtContentProvider"
+            android:authorities="${applicationId}.art"
+            android:exported="true"
+            android:grantUriPermissions="true" />
+
+    </application>
+
+</manifest>

@@ -1,0 +1,175 @@
+package org.sidamp.player.format
+
+enum class VideoClock(val hz: Int) { UNKNOWN(60), PAL(50), NTSC(60) }
+
+data class SaxPicture(val type: Int, val data: ByteArray)
+
+data class SaxSong(
+    val formatVersion: Int,
+    val minReaderVersion: Int,
+    val declaredParts: Int,
+    val videoClock: VideoClock,
+    val hasLyricsFlag: Boolean,
+    val lengthTicks: Int?,
+    val musicEndTicks: Int?,
+    val tags: Map<String, String>,
+    val writer: String?,
+    val parts: Map<Int, ByteArray>,
+    val wdsBytes: ByteArray?,
+    val picture: SaxPicture?
+) {
+    fun durationMs(fallbackHz: Int = 60): Long {
+        val ticks = lengthTicks ?: return 0L
+        val hz = when (videoClock) {
+            VideoClock.PAL -> 50
+            VideoClock.NTSC -> 60
+            VideoClock.UNKNOWN -> fallbackHz
+        }
+        return (ticks * 1000L) / hz
+    }
+}
+
+object SaxParser {
+    const val SUPPORTED_READER_VERSION = 1
+    val KNOWN_TAGS = listOf("TI", "AR", "AL", "YR", "GN", "CO", "AN", "LY", "SY", "TK", "BP", "RD")
+    private val KNOWN_TAG_SET = KNOWN_TAGS.toSet()
+
+    val TAG_LABELS = mapOf(
+        "TI" to "Title",
+        "AR" to "Artist",
+        "AL" to "Album",
+        "YR" to "Year",
+        "GN" to "Genre",
+        "CO" to "Composer",
+        "AN" to "SIDranged By",
+        "LY" to "Lyricist",
+        "SY" to "Synced By",
+        "TK" to "Track",
+        "BP" to "BPM",
+        "RD" to "Released",
+        "WR" to "Packaged With"
+    )
+
+    fun isSaxHeader(bytes: ByteArray): Boolean =
+        bytes.size >= 6 &&
+            bytes[0] == 0x53.toByte() &&
+            bytes[1] == 0x41.toByte() &&
+            bytes[2] == 0x58.toByte()
+
+    fun parse(bytes: ByteArray, metadataOnly: Boolean = false): Result<SaxSong> = runCatching {
+        require(isSaxHeader(bytes)) { "CAN'T READ .SAX: Missing SAX magic header" }
+        val formatVer = bytes[3].toInt() and 0xFF
+        val minReader = bytes[4].toInt() and 0xFF
+        require(minReader <= SUPPORTED_READER_VERSION) {
+            "NEEDS NEWER SIDAMP (requires reader v$minReader)"
+        }
+        var pos = (bytes[5].toInt() and 0xFF).coerceAtLeast(6)
+
+        var flByte: Int? = null
+        var lnTicks: Int? = null
+        var meTicks: Int? = null
+        var writer: String? = null
+        val tags = linkedMapOf<String, String>()
+        val parts = sortedMapOf<Int, ByteArray>()
+        var wds: ByteArray? = null
+        var pic: SaxPicture? = null
+        val seenTypes = mutableSetOf<String>()
+
+        while (pos + 4 <= bytes.size) {
+            val b0 = bytes[pos].toInt() and 0xFF
+            val b1 = bytes[pos + 1].toInt() and 0xFF
+            val mustUnderstand = (b0 and 0x80) != 0
+            val type = String(byteArrayOf((b0 and 0x7F).toByte(), b1.toByte()), Charsets.ISO_8859_1)
+            val len = (bytes[pos + 2].toInt() and 0xFF) or ((bytes[pos + 3].toInt() and 0xFF) shl 8)
+            pos += 4
+
+            if (type == "EN") break
+            if (metadataOnly && (type == "PT" || type == "WD" || type == "PI")) break
+
+            val safeEnd = (pos + len).coerceAtMost(bytes.size)
+            val slice = bytes.copyOfRange(pos, safeEnd)
+            val truncated = safeEnd < pos + len
+            pos = safeEnd
+
+            when {
+                type == "FL" -> if (seenTypes.add("FL") && slice.size == 1) {
+                    flByte = slice[0].toInt() and 0xFF
+                }
+                type == "LN" -> if (seenTypes.add("LN") && slice.size == 3) {
+                    lnTicks = read24LE(slice)
+                }
+                type == "ME" -> if (seenTypes.add("ME") && slice.size == 3) {
+                    meTicks = read24LE(slice)
+                }
+                type == "WR" -> if (seenTypes.add("WR")) {
+                    writer = sanitizeTagText(slice)
+                }
+                type in KNOWN_TAG_SET -> if (seenTypes.add(type)) {
+                    tags[type] = sanitizeTagText(slice)
+                }
+                type == "PT" -> if (slice.size >= 9 && !truncated) {
+                    val partNum = slice[0].toInt() and 0xFF
+                    if (partNum in 1..8 && !parts.containsKey(partNum)) {
+                        parts[partNum] = slice.copyOfRange(1, slice.size)
+                    }
+                }
+                type == "WD" -> if (seenTypes.add("WD")) {
+                    wds = slice
+                }
+                type == "PI" -> if (seenTypes.add("PI") && slice.isNotEmpty() && !truncated) {
+                    val picType = slice[0].toInt() and 0xFF
+                    val payload = slice.copyOfRange(1, slice.size)
+                    val valid = (picType == 1 && payload.size == 10003) ||
+                        (picType == 2 && payload.size == 9218)
+                    if (valid) pic = SaxPicture(picType, payload)
+                }
+                else -> {
+                    if (mustUnderstand) {
+                        error("Unsupported must-understand section: $type")
+                    }
+                }
+            }
+            if (truncated) break
+        }
+
+        require(metadataOnly || parts.containsKey(1)) {
+            "CAN'T READ .SAX: Missing required PT part 1 (.MUS)"
+        }
+
+        val fl = flByte ?: 0
+        val declaredParts = if (parts.isNotEmpty()) maxOf((fl and 0x07) + 1, parts.keys.max()) else (fl and 0x07) + 1
+        val videoClock = when ((fl ushr 3) and 0x03) {
+            1 -> VideoClock.PAL
+            2 -> VideoClock.NTSC
+            else -> VideoClock.UNKNOWN
+        }
+        val hasLyrics = (fl and 0x20) != 0 || wds != null
+
+        SaxSong(
+            formatVersion = formatVer,
+            minReaderVersion = minReader,
+            declaredParts = declaredParts,
+            videoClock = videoClock,
+            hasLyricsFlag = hasLyrics,
+            lengthTicks = lnTicks,
+            musicEndTicks = meTicks,
+            tags = tags,
+            writer = writer,
+            parts = parts,
+            wdsBytes = wds,
+            picture = pic
+        )
+    }
+
+    private fun read24LE(b: ByteArray): Int =
+        (b[0].toInt() and 0xFF) or
+            ((b[1].toInt() and 0xFF) shl 8) or
+            ((b[2].toInt() and 0xFF) shl 16)
+
+    fun sanitizeTagText(b: ByteArray): String = buildString(b.size.coerceAtMost(64)) {
+        for (i in 0 until b.size.coerceAtMost(64)) {
+            val c = (b[i].toInt() and 0xFF).toChar()
+            append(if (c.code in 32..126 && c !in "\\^_`{|}~") c else ' ')
+        }
+    }.trim()
+}

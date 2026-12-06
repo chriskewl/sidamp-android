@@ -1,0 +1,94 @@
+package org.sidamp.player
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.sidamp.player.engine.MultiSidMixer
+import org.sidamp.player.engine.SidChip
+import org.sidamp.player.engine.SidplayerEngine
+import org.sidamp.player.format.PetsciiDecoder
+import org.sidamp.player.format.SaxParser
+import org.sidamp.player.format.VideoClock
+import org.sidamp.player.settings.GapKillerMode
+import org.sidamp.player.settings.SidAmpConfig
+import org.sidamp.player.settings.SidModel
+import java.io.ByteArrayOutputStream
+
+class SaxParserTest {
+
+    private fun sec(type: String, payload: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write(type.toByteArray(Charsets.ISO_8859_1))
+        out.write(payload.size and 0xFF)
+        out.write((payload.size ushr 8) and 0xFF)
+        out.write(payload)
+        return out.toByteArray()
+    }
+
+    @Test
+    fun parsesStereoSaxAndSharesUtlPerSid() {
+        // Voice 1 sets UTL=6 (0x16, 0x06) then plays a utility note (0x04, 0x89);
+        // Voice 2 immediately plays a utility note (0x04, 0x8C) WITHOUT setting UTL — must inherit UTL=6 on same SID!
+        val sharedUtlMus = byteArrayOf(
+            0x00, 0x10,
+            0x06, 0x00,             // Voice 1 len = 6
+            0x04, 0x00,             // Voice 2 len = 4
+            0x02, 0x00,             // Voice 3 len = 2
+            0x16, 0x06,             // V1: UTL 6
+            0x04, 0x89.toByte(),    // V1: Utility note C4 (6 frames)
+            0x01, 0x4F,             // V1: HLT
+            0x04, 0x8C.toByte(),    // V2: Utility note F4 (must also be 6 frames!)
+            0x01, 0x4F,             // V2: HLT
+            0x01, 0x4F,             // V3: HLT
+            0x00
+        )
+        val wdsPayload = byteArrayOf(
+            0x22, 0x54, 0x45, 0x53, 0x54, 0x22, 0x0D,
+            0x48, 0xC5.toByte(), 0xCC.toByte(), 0xCC.toByte(), 0xCF.toByte(), 0x0D,
+            0x00
+        )
+        val raw = ByteArrayOutputStream().apply {
+            write(byteArrayOf(0x53, 0x41, 0x58, 0x01, 0x01, 0x06))
+            write(sec("FL", byteArrayOf(0x31)))
+            write(sec("TI", "Test Song".toByteArray()))
+            write(sec("AR", "Chris Kewl".toByteArray()))
+            write(sec("LN", byteArrayOf(0x58, 0x02, 0x00))) // 600 ticks = 10.0s @ 60Hz
+            write(sec("PT", byteArrayOf(1) + sharedUtlMus))
+            write(sec("PT", byteArrayOf(2) + sharedUtlMus))
+            write(sec("WD", wdsPayload))
+            write(sec("EN", ByteArray(0)))
+        }.toByteArray()
+
+        val parsed = SaxParser.parse(raw).getOrThrow()
+        assertEquals(2, parsed.declaredParts)
+        assertEquals(VideoClock.NTSC, parsed.videoClock)
+        assertTrue(parsed.hasLyricsFlag)
+        assertEquals(10_000L, parsed.durationMs())
+
+        val wds = PetsciiDecoder.parseWds(parsed.wdsBytes)
+        assertNotNull(wds)
+        assertEquals("TEST", wds!!.title)
+        assertEquals("Hello", wds.lines[0].plainText)
+        assertEquals(40, wds.lines[0].c64FullLine.length)
+
+        val engine = SidplayerEngine(parsed.parts[1]!!)
+        engine.stepFrame() // Frame 0: both V1 and V2 fetch utility notes -> both must have dur == 6!
+        assertEquals(6, engine.voices[0].dur)
+        assertEquals(6, engine.voices[1].dur)
+
+        // Verify MultiSidMixer renders at 48kHz and respects acoustic tail
+        val mixer = MultiSidMixer(sampleRate = 48000)
+        mixer.loadSong(parsed, SidAmpConfig(sidModel = SidModel.MOS_8580, gapKillerMode = GapKillerMode.SMART_STRICT))
+        val buf = ShortArray(960 * 2)
+        val rendered = mixer.renderStereoPcm(buf, 960)
+        assertTrue(rendered > 0)
+        assertFalse(mixer.isSongFinished())
+
+        val pcm = FloatArray(512)
+        val chip6581 = SidChip(sampleRate = 48000, sidModel = SidModel.MOS_6581)
+        chip6581.applyRegisters(engine.registers)
+        chip6581.renderSamples(pcm, 512)
+    }
+}
