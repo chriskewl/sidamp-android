@@ -12,3 +12,6 @@
 *.aab
 *.jks
 *.keystore
+
+# Shared debug key (not secret): lets test builds update in place
+!/app/sidamp-debug.keystore

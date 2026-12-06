@@ -28,6 +28,14 @@ android {
     }
 
     signingConfigs {
+        // One shared debug key for every machine, so debug/test APKs install over each other
+        // without uninstalling. It is not secret: debug builds are for testing only.
+        getByName("debug") {
+            storeFile = file("sidamp-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             val ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
             if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
@@ -54,6 +62,7 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
