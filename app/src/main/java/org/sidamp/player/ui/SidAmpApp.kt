@@ -78,6 +78,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -164,6 +165,7 @@ fun SidAmpApp(
     onPickFile: () -> Unit
 ) {
     val tracks by repository.tracks.collectAsState()
+    val libraryReady by repository.libraryReady.collectAsState()
     val config by repository.config.collectAsState()
     val activeDetails by repository.activeDetails.collectAsState()
     val liveLyricIdx by repository.liveLyricIndex.collectAsState()
@@ -210,6 +212,12 @@ fun SidAmpApp(
     }
     // Grey out Lyrics tab when the current song has no lyrics UNLESS the user is already viewing the Lyrics section!
     val lyricsTabEnabled = (selectedTab == NavTab.LYRICS) || hasLyricsAvailable
+
+    // Startup: saved folders, disk images and files are reloading; the last song comes back after.
+    if (!libraryReady) {
+        LoadingLibraryScreen(songsFound = tracks.size)
+        return
+    }
 
     // Landscape: full-screen player (no top bar, no tabs). Swipe = mode, tap = controls.
     if (isLandscape) {
@@ -1519,4 +1527,37 @@ internal fun formatTime(ms: Long): String {
     val m = totalSec / 60L
     val s = totalSec % 60L
     return "%d:%02d".format(m, s)
+}
+
+/** Shown at startup while saved folders, disk images and files reload. */
+@Composable
+private fun LoadingLibraryScreen(songsFound: Int) {
+    Box(
+        modifier = Modifier.fillMaxSize().background(C64Black),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SidAmpBoltIcon(size = 40.dp)
+                Spacer(Modifier.width(10.dp))
+                Text("SID", fontFamily = C64MonoFontFamily, fontSize = 30.sp, color = Color.White)
+                Text("AMP", fontFamily = C64MonoFontFamily, fontSize = 30.sp, color = C64Yellow)
+            }
+            Spacer(Modifier.height(28.dp))
+            Text("CUEING UP YOUR SONGS...", fontFamily = C64MonoFontFamily, fontSize = 14.sp, color = C64LightGrey)
+            Spacer(Modifier.height(16.dp))
+            LinearProgressIndicator(
+                color = C64Yellow,
+                trackColor = Color(0xFF262838),
+                modifier = Modifier.width(200.dp)
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                if (songsFound == 1) "1 SONG FOUND" else "$songsFound SONGS FOUND",
+                fontFamily = C64MonoFontFamily,
+                fontSize = 11.sp,
+                color = Color(0xFF8F8F8F)
+            )
+        }
+    }
 }
