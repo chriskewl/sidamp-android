@@ -87,13 +87,40 @@ Fades are for .SID only. .SAX songs keep their exact LN / ME endings (`SAX-FORMA
 | Fade | off, 5 s, 10 s | 5 s |
 | Longest song | 2:00 to 10:00 | 3:00 |
 
-## 6. Timing and the time bar
+## 6. Song titles and artists
+
+The same rule for loose files and files on disk images, in both editions:
+
+1. **.SAX tags win** (TI, AR, AL, YR, ...). .SAX is the way to carry correct titles (decided).
+2. **Otherwise, the .MUS title card**, read with these rules:
+   - skip lines with no letters, and lines that are only decoration (`****`, `----`, graphics characters);
+   - skip date and copyright lines (`(C) ...`, `JANUARY 1988`);
+   - **title** = the first line left, with decoration trimmed from both ends
+     (`******HERE COMES THE SUN******` becomes `HERE COMES THE SUN`);
+   - **artist** = a line starting `BY`, `RECORDED BY` or `MUSIC BY`, without those words;
+   - `SID BY ...`, `6 VOICE BY ...` and similar name the **arranger** (AN), not the artist;
+   - capitals stay as written (it is C64 text).
+3. **Last resort:** the file name; the artist is the folder or disk name.
+
+Title cards are read when songs are added, not only when played, so the Library shows real titles (and the
+length is measured at the same time, replacing today's 3:00 placeholder for .MUS).
+
+**MusicBrainz lookup (planned).** With the cleaned title and artist, MusicBrainz can supply the original song's
+title, artist, year and album (these are cover arrangements: the .MUS maker stays the arranger, AN).
+- **PC tool (1.1):** looks up a whole folder, writes confident matches into .SAX tags and lists doubtful ones for
+  review. Respects MusicBrainz's limit of about one lookup a second and identifies itself.
+- **Android / Desktop:** an opt-in "Look up song info online" action, off by default, that sends only the title
+  and artist. Playback never depends on it.
+- **Optional:** the reviewed results for the CGSC folders as a bundled plain-text index, matched by file
+  fingerprint (MusicBrainz core data is CC0). Ask Peter whether a CGSC title/author index already exists.
+
+## 7. Timing and the time bar
 
 The time bar always shows the length the song lists, never adjusted by a PAL/NTSC flag (Chris's rule). For
 .SAX: LN / 60 seconds, since Sidplayer calls the player 60 times a second on PAL and NTSC alike. For .SID:
 the length from section 5.
 
-## 7. Order of work (proposed)
+## 8. Order of work (proposed)
 
 1. Disk images: header name, directory order, real .MUS lengths, album view.
 2. .SID: libsidplayfp, PSID first, then RSID.
