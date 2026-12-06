@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +50,9 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AssistChip
@@ -91,6 +95,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
@@ -163,6 +168,10 @@ fun SidAmpApp(
     val context = LocalContext.current
 
     var selectedTab by rememberSaveable { mutableStateOf(NavTab.NOW_PLAYING) }
+    // Shared by portrait and landscape, so rotating keeps the picture / title card choice.
+    var preferKoalaArt by rememberSaveable { mutableStateOf(true) }
+    val isLandscape = LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
     var isPlaying by remember { mutableStateOf(false) }
     var shuffleOn by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableStateOf(Player.REPEAT_MODE_ALL) }
@@ -194,6 +203,19 @@ fun SidAmpApp(
     }
     // Grey out Lyrics tab when the current song has no lyrics UNLESS the user is already viewing the Lyrics section!
     val lyricsTabEnabled = (selectedTab == NavTab.LYRICS) || hasLyricsAvailable
+
+    // Landscape: now-playing information only (no top bar, no tabs).
+    if (isLandscape) {
+        LandscapeNowPlaying(
+            track = currentTrack,
+            details = activeDetails,
+            positionMs = positionMs,
+            durationMs = durationMs,
+            preferKoalaArt = preferKoalaArt,
+            onToggleArt = { preferKoalaArt = !preferKoalaArt }
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -311,6 +333,8 @@ fun SidAmpApp(
                     tempoPercent = (repository.tempoMultiplierForStep(tempoStep) * 100.0).toInt(),
                     liveVoices = liveVoices,
                     sidModel = config.sidModel,
+                    preferKoalaArt = preferKoalaArt,
+                    onToggleArt = { preferKoalaArt = !preferKoalaArt },
                     onOpenSongInfo = { selectedTab = NavTab.LYRICS },
                     onPlayPause = {
                         controller?.let {
@@ -597,6 +621,8 @@ private fun NowPlayingScreen(
     tempoPercent: Int,
     liveVoices: List<VoiceTelemetry>,
     sidModel: SidModel,
+    preferKoalaArt: Boolean,
+    onToggleArt: () -> Unit,
     onOpenSongInfo: () -> Unit,
     onPlayPause: () -> Unit,
     onPrev: () -> Unit,
@@ -608,7 +634,7 @@ private fun NowPlayingScreen(
     onTempoStep: (Int) -> Unit
 ) {
     var showKeyboardVisualizer by rememberSaveable { mutableStateOf(true) }
-    var preferKoalaArt by rememberSaveable { mutableStateOf(true) }
+    var showSpeedControl by rememberSaveable { mutableStateOf(false) }
     val hasKoalaArt = details?.pictureBitmap != null
 
     Column(
@@ -667,13 +693,25 @@ private fun NowPlayingScreen(
                 )
             }
             if (hasKoalaArt) {
-                IconButton(onClick = { preferKoalaArt = !preferKoalaArt }) {
+                IconButton(onClick = onToggleArt) {
                     Icon(
                         Icons.Default.Image,
                         contentDescription = "Toggle Koala Picture / C64 Title Card",
                         tint = if (preferKoalaArt) C64Yellow else C64LightGrey
                     )
                 }
+            }
+            IconButton(onClick = { showSpeedControl = !showSpeedControl }) {
+                Icon(
+                    Icons.Default.Speed,
+                    contentDescription = "Tempo Speed",
+                    // Yellow whenever the song is not at normal speed, so a changed tempo is never hidden.
+                    tint = when {
+                        tempoStep != 5 -> C64Yellow
+                        showSpeedControl -> C64Cyan
+                        else -> C64LightGrey
+                    }
+                )
             }
             IconButton(onClick = { showKeyboardVisualizer = !showKeyboardVisualizer }) {
                 Icon(
@@ -714,7 +752,8 @@ private fun NowPlayingScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTime(positionMs), fontFamily = C64MonoFontFamily, fontSize = 11.sp, color = Color.White)
             Text(
-                "${sidModel.name.replace('_', ' ')} • ${details?.saxSong?.declaredParts ?: 1} SID • $tempoPercent%",
+                "${sidModel.name.replace('_', ' ')} • ${details?.saxSong?.declaredParts ?: 1} SID" +
+                    if (tempoStep != 5) " • SPEED $tempoPercent%" else "",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 color = C64LightGrey
@@ -761,24 +800,116 @@ private fun NowPlayingScreen(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        if (showSpeedControl) {
+            Spacer(Modifier.height(8.dp))
+            SpeedControlStrip(
+                tempoStep = tempoStep,
+                tempoPercent = tempoPercent,
+                onTempoStep = onTempoStep
+            )
+        }
+    }
+}
 
+/**
+ * Compact tempo control: - SPEED 100% +. Steps follow the C64 SIDAmp table (1..9, 5 = 100%).
+ * Tapping the label returns to normal speed.
+ */
+@Composable
+private fun SpeedControlStrip(tempoStep: Int, tempoPercent: Int, onTempoStep: (Int) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(C64Card)
+            .padding(horizontal = 4.dp)
+    ) {
+        IconButton(onClick = { onTempoStep(tempoStep - 1) }, enabled = tempoStep > 1) {
+            Icon(Icons.Default.Remove, contentDescription = "Slower")
+        }
         Text(
-            "TEMPO SPEED (5 = 100%, CURRENT: $tempoPercent%)",
-            fontFamily = FontFamily.Monospace,
-            fontSize = 11.sp,
-            color = C64LightGrey
+            "SPEED $tempoPercent%",
+            fontFamily = C64MonoFontFamily,
+            fontSize = 13.sp,
+            color = if (tempoStep == 5) Color.White else C64Yellow,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(enabled = tempoStep != 5) { onTempoStep(5) }
+                .padding(horizontal = 10.dp, vertical = 6.dp)
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(top = 4.dp)
-        ) {
-            for (step in 1..9) {
-                FilterChip(
-                    selected = tempoStep == step,
-                    onClick = { onTempoStep(step) },
-                    label = { Text("$step", fontFamily = C64MonoFontFamily, fontSize = 11.sp) }
+        IconButton(onClick = { onTempoStep(tempoStep + 1) }, enabled = tempoStep < 9) {
+            Icon(Icons.Default.Add, contentDescription = "Faster")
+        }
+    }
+}
+
+/**
+ * Landscape view: only the now-playing information. The Koala/Doodle picture with title and
+ * artist, or the song's own title card. Tapping the picture or card switches between the two
+ * when the song has a picture. Playback is controlled from the notification, headset or car.
+ */
+@Composable
+private fun LandscapeNowPlaying(
+    track: PlayableTrack?,
+    details: ActiveSongDetails?,
+    positionMs: Long,
+    durationMs: Long,
+    preferKoalaArt: Boolean,
+    onToggleArt: () -> Unit
+) {
+    val title = details?.saxSong?.tags?.get("TI") ?: track?.title ?: "SIDAMP"
+    val artist = details?.saxSong?.tags?.get("AR") ?: track?.artist ?: ""
+    val hasArt = details?.pictureBitmap != null
+    val toggleMod = if (hasArt) Modifier.clickable { onToggleArt() } else Modifier
+    val timeText = "${formatTime(positionMs)} / ${formatTime(maxOf(durationMs, positionMs, 1000L))}"
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(C64Black)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (details == null) {
+            Text("READY.", fontFamily = C64MonoFontFamily, fontSize = 20.sp, color = C64LightBlue)
+        } else if (hasArt && preferKoalaArt) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize()) {
+                Image(
+                    bitmap = details.pictureBitmap!!.asImageBitmap(),
+                    contentDescription = "C64 Koala / Doodle Artwork",
+                    filterQuality = FilterQuality.None,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(2.dp, C64LightBlue, RoundedCornerShape(8.dp))
+                        .then(toggleMod)
                 )
+                Spacer(Modifier.width(28.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                        color = C64Yellow, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (artist.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(artist, fontSize = 22.sp, color = C64Cyan, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text(timeText, fontFamily = C64MonoFontFamily, fontSize = 16.sp, color = C64LightGrey)
+                }
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                C64PetsciiTitleCardBox(
+                    lines = details.musCredits,
+                    fallbackTitle = title,
+                    fallbackArtist = artist,
+                    partCount = details.saxSong.declaredParts,
+                    modifier = Modifier.fillMaxWidth(0.8f).then(toggleMod)
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(timeText, fontFamily = C64MonoFontFamily, fontSize = 16.sp, color = C64LightGrey)
             }
         }
     }
