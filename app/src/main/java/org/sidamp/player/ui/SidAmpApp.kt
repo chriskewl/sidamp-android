@@ -97,6 +97,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.DisposableEffect
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
@@ -211,6 +216,7 @@ fun SidAmpApp(
             details = activeDetails,
             positionMs = positionMs,
             durationMs = durationMs,
+            isPlaying = isPlaying,
             preferKoalaArt = preferKoalaArt,
             onToggleArt = { preferKoalaArt = !preferKoalaArt }
         )
@@ -855,9 +861,26 @@ private fun LandscapeNowPlaying(
     details: ActiveSongDetails?,
     positionMs: Long,
     durationMs: Long,
+    isPlaying: Boolean,
     preferKoalaArt: Boolean,
     onToggleArt: () -> Unit
 ) {
+    // Full screen: hide the status and navigation bars while this view is up. A swipe from an
+    // edge shows them briefly; rotating back to portrait brings them back for good.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.context as? android.app.Activity)?.window
+        val insets = window?.let { WindowCompat.getInsetsController(it, view) }
+        insets?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        insets?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { insets?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+    // Keep the screen awake while a song plays in this view; let it sleep when paused.
+    DisposableEffect(view, isPlaying) {
+        view.keepScreenOn = isPlaying
+        onDispose { view.keepScreenOn = false }
+    }
+
     val title = details?.saxSong?.tags?.get("TI") ?: track?.title ?: "SIDAMP"
     val artist = details?.saxSong?.tags?.get("AR") ?: track?.artist ?: ""
     val hasArt = details?.pictureBitmap != null
