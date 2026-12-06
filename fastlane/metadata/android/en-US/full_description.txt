@@ -1,0 +1,13 @@
+SIDAmp brings authentic Commodore 64 and Commodore 128 Compute!'s Sidplayer music (.SAX, .MUS, .STR, .WDS) to Android phones, tablets, and Android Auto dashboards.
+
+Features:
+* Native .SAX single-file song support (up to 8 SID chips, tags, exact duration, gapless cutoff, synchronized lyrics, and embedded Koala/Doodle C64 pixel art).
+* Classic .MUS + .STR 6-voice stereo auto-pairing and .WDS karaoke lyric synchronization.
+* Direct Commodore disk image browsing (.D64, .D71, .D81 including CBM partitions, and CMD .DNP images).
+* Selectable MOS 6581 (warm classic analog filter) and MOS 8580 (crisp linear filter) SID chip synthesis models in Settings.
+* Full Android Auto support: browse playlists, favorites, folders, and disk images from your car screen with Koala/PETSCII album artwork and steering-wheel controls.
+* Live 6-voice C64 keyboard visualizer, PETSCII liner notes viewer, and C64 16-color karaoke lyrics.
+* 100% Free & Open Source Software (GNU GPLv3) with zero ads, zero tracking, and zero proprietary blobs.
+
+Credits:
+Created by Chris Kewl, with Android co-development by Mr. Meeseeks.

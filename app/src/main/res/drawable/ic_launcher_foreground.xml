@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Orange drop-shade -->
+    <path
+        android:fillColor="#8E5029"
+        android:pathData="M59,24 L82,24 L65,45 L80,45 L41,84 L51,58 L35,58 Z" />
+    <!-- White top-left highlight -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M55,20 L78,20 L61,41 L76,41 L37,80 L47,54 L31,54 Z" />
+    <!-- Yellow SIDAmp bolt body -->
+    <path
+        android:fillColor="#EDF171"
+        android:pathData="M57,22 L80,22 L63,43 L78,43 L39,82 L49,56 L33,56 Z" />
+</vector>

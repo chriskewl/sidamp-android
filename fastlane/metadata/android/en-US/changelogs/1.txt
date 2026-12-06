@@ -1,0 +1,6 @@
+Release Candidate 1 (1.0R1) of SIDAmp for Android:
+- Full .SAX format v1 playback (1-8 SIDs, tags, Koala/Doodle art, gapless ME/LN timing).
+- Classic .MUS/.STR/.WDS folder auto-pairing and .D64/.D71/.D81/.DNP disk image mounting.
+- Selectable MOS 6581 vs MOS 8580 SID chip synthesis in Settings.
+- Android Auto dashboard browsing and Now Playing integration.
+- Bundled GPLv3 stereo demo song ("SIDAmp Anthem").

@@ -1,0 +1,365 @@
+package org.sidamp.player.media
+
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.common.util.UnstableApi
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.sidamp.player.engine.MultiSidMixer
+
+/**
+ * Custom Jetpack Media3 SimpleBasePlayer backed by MultiSidMixer + Android PCM AudioTrack.
+ * Seamlessly exposes C64 .SAX/.MUS/.STR synthesis to Android Auto, Lock Screen, Bluetooth, and Phone UI.
+ */
+@OptIn(UnstableApi::class)
+class SidAudioPlayer(
+    looper: Looper,
+    private val repository: SongRepository
+) : SimpleBasePlayer(looper) {
+
+    private val mainHandler = Handler(looper)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val sampleRate = 44100
+    private val mixer = MultiSidMixer(sampleRate = sampleRate)
+
+    private var playlistItems: MutableList<MediaItem> = mutableListOf()
+    private var currentIndex: Int = 0
+    private var playWhenReadyFlag: Boolean = false
+    private var playbackStateFlag: Int = Player.STATE_IDLE
+    private var shuffleFlag: Boolean = false
+    private var repeatModeFlag: Int = Player.REPEAT_MODE_ALL
+
+    private var renderJob: Job? = null
+    private var loadJob: Job? = null
+    @Volatile private var currentDurationMs: Long = 180_000L
+
+    init {
+        // Observe live Settings updates (6581 vs 8580, Stereo Separation, Mono Mirror, Gapless, Tempo)
+        scope.launch {
+            repository.config.collect { cfg ->
+                mixer.sidModel = cfg.sidModel
+                mixer.stereoSeparation = cfg.stereoSeparation
+                mixer.monoMirror = cfg.monoMirrorSecondSid
+                mixer.gaplessEnabled = cfg.gaplessPlayback
+            }
+        }
+        scope.launch {
+            repository.tempoStep.collect { step ->
+                mixer.tempoMultiplier = repository.tempoMultiplierForStep(step)
+            }
+        }
+    }
+
+    override fun getState(): State {
+        val commands = Player.Commands.Builder()
+            .addAll(
+                COMMAND_PLAY_PAUSE,
+                COMMAND_STOP,
+                COMMAND_PREPARE,
+                COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                COMMAND_SEEK_TO_NEXT,
+                COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                COMMAND_SEEK_TO_PREVIOUS,
+                COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                COMMAND_SEEK_TO_MEDIA_ITEM,
+                COMMAND_SET_MEDIA_ITEM,
+                COMMAND_CHANGE_MEDIA_ITEMS,
+                COMMAND_GET_CURRENT_MEDIA_ITEM,
+                COMMAND_GET_TIMELINE,
+                COMMAND_GET_METADATA,
+                COMMAND_SET_SHUFFLE_MODE,
+                COMMAND_SET_REPEAT_MODE
+            )
+            .build()
+
+        val itemDataList = playlistItems.mapIndexed { index, item ->
+            val durUs = if (index == currentIndex && currentDurationMs > 0) {
+                currentDurationMs * 1000L
+            } else {
+                val trackDur = repository.findTrack(item.mediaId)?.durationMs ?: 0L
+                if (trackDur > 0) trackDur * 1000L else C.TIME_UNSET
+            }
+            MediaItemData.Builder(item.mediaId.ifBlank { "idx_$index" })
+                .setMediaItem(item)
+                .setMediaMetadata(item.mediaMetadata)
+                .setIsSeekable(true)
+                .setDurationUs(durUs)
+                .build()
+        }
+
+        return State.Builder()
+            .setAvailableCommands(commands)
+            .setPlayWhenReady(playWhenReadyFlag, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            .setPlaybackState(playbackStateFlag)
+            .setPlaylist(itemDataList)
+            .setCurrentMediaItemIndex(
+                if (itemDataList.isEmpty()) C.INDEX_UNSET else currentIndex.coerceIn(0, itemDataList.lastIndex)
+            )
+            .setContentPositionMs { mixer.currentPositionMs() }
+            .setShuffleModeEnabled(shuffleFlag)
+            .setRepeatMode(repeatModeFlag)
+            .build()
+    }
+
+    override fun handlePrepare(): ListenableFuture<*> {
+        if (playlistItems.isEmpty()) {
+            val all = repository.tracks.value
+            if (all.isNotEmpty()) {
+                playlistItems = all.map { it.toMediaItem(isFavorite = it.id in repository.config.value.favorites) }.toMutableList()
+                currentIndex = 0
+            }
+        }
+        if (playlistItems.isNotEmpty() && playbackStateFlag == Player.STATE_IDLE) {
+            loadCurrentTrack(startPosMs = 0L)
+        }
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        playWhenReadyFlag = playWhenReady
+        if (playWhenReady && playbackStateFlag == Player.STATE_IDLE && playlistItems.isNotEmpty()) {
+            loadCurrentTrack(0L)
+        } else if (playWhenReady && playbackStateFlag == Player.STATE_ENDED) {
+            mixer.seekToMs(0L)
+            playbackStateFlag = Player.STATE_READY
+            startAudioLoop()
+        } else if (playWhenReady) {
+            startAudioLoop()
+        } else {
+            stopAudioLoop()
+        }
+        notifyUiState()
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetMediaItems(
+        mediaItems: MutableList<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long
+    ): ListenableFuture<*> {
+        playlistItems = mediaItems.toMutableList()
+        currentIndex = if (startIndex == C.INDEX_UNSET) 0 else startIndex.coerceIn(0, (playlistItems.size - 1).coerceAtLeast(0))
+        val pos = if (startPositionMs == C.TIME_UNSET) 0L else startPositionMs.coerceAtLeast(0L)
+        if (playlistItems.isNotEmpty()) {
+            loadCurrentTrack(pos)
+        } else {
+            stopAudioLoop()
+            playbackStateFlag = Player.STATE_IDLE
+            notifyUiState()
+        }
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSeek(
+        mediaItemIndex: Int,
+        positionMs: Long,
+        seekCommand: Int
+    ): ListenableFuture<*> {
+        if (playlistItems.isEmpty()) return Futures.immediateVoidFuture()
+
+        val targetIdx = when (seekCommand) {
+            COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> nextIndex(manual = true)
+            COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> {
+                if (mixer.currentPositionMs() > 3500L) currentIndex else prevIndex()
+            }
+            else -> if (mediaItemIndex == C.INDEX_UNSET) currentIndex else mediaItemIndex.coerceIn(0, playlistItems.lastIndex)
+        }
+
+        val targetPos = if (positionMs == C.TIME_UNSET) 0L else positionMs.coerceAtLeast(0L)
+        if (targetIdx != currentIndex) {
+            currentIndex = targetIdx
+            loadCurrentTrack(targetPos)
+        } else {
+            mixer.seekToMs(targetPos)
+            repository.updateLiveTelemetry(mixer.activeLyricIndex, mixer.snapshotVoices())
+            notifyUiState()
+        }
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetShuffleMode(shuffleModeEnabled: Boolean): ListenableFuture<*> {
+        shuffleFlag = shuffleModeEnabled
+        notifyUiState()
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
+        repeatModeFlag = repeatMode
+        notifyUiState()
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleStop(): ListenableFuture<*> {
+        playWhenReadyFlag = false
+        stopAudioLoop()
+        playbackStateFlag = Player.STATE_IDLE
+        notifyUiState()
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleRelease(): ListenableFuture<*> {
+        stopAudioLoop()
+        scope.cancel()
+        return Futures.immediateVoidFuture()
+    }
+
+    private fun loadCurrentTrack(startPosMs: Long) {
+        stopAudioLoop()
+        val item = playlistItems.getOrNull(currentIndex) ?: return
+        val track = repository.findTrack(item.mediaId) ?: return
+        playbackStateFlag = Player.STATE_BUFFERING
+        notifyUiState()
+
+        loadJob?.cancel()
+        loadJob = scope.launch {
+            runCatching {
+                val details = repository.loadFullDetails(track)
+                mixer.loadSong(details.saxSong, repository.config.value)
+                if (startPosMs > 0L) mixer.seekToMs(startPosMs)
+                currentDurationMs = mixer.durationMs()
+
+                // Enrich MediaItem with decoded Koala / PETSCII cover art for Android Auto & Lock Screen!
+                val enrichedItem = track.toMediaItem(
+                    artworkPng = details.coverPngBytes,
+                    isFavorite = track.id in repository.config.value.favorites
+                )
+                if (currentIndex in playlistItems.indices) {
+                    playlistItems[currentIndex] = enrichedItem
+                }
+                repository.updateLiveTelemetry(mixer.activeLyricIndex, mixer.snapshotVoices())
+                playbackStateFlag = Player.STATE_READY
+                notifyUiState()
+
+                if (playWhenReadyFlag) {
+                    startAudioLoop()
+                }
+            }.onFailure {
+                playbackStateFlag = Player.STATE_IDLE
+                notifyUiState()
+            }
+        }
+    }
+
+    private fun startAudioLoop() {
+        if (renderJob?.isActive == true) return
+        renderJob = scope.launch(Dispatchers.Default) {
+            val framesPerBlock = 1024
+            val minBufBytes = AudioTrack.getMinBufferSize(
+                sampleRate,
+                AudioFormat.CHANNEL_OUT_STEREO,
+                AudioFormat.ENCODING_PCM_16BIT
+            ).coerceAtLeast(framesPerBlock * 4 * 2)
+
+            val audioTrack = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                        .build()
+                )
+                .setBufferSizeInBytes(minBufBytes)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+
+            val pcmBuffer = ShortArray(framesPerBlock * 2)
+            var uiCounter = 0
+
+            try {
+                audioTrack.play()
+                while (isActive && playWhenReadyFlag) {
+                    val frames = mixer.renderStereoPcm(pcmBuffer, framesPerBlock)
+                    if (frames > 0) {
+                        audioTrack.write(pcmBuffer, 0, frames * 2)
+                    }
+                    if (uiCounter++ % 2 == 0) {
+                        repository.updateLiveTelemetry(mixer.activeLyricIndex, mixer.snapshotVoices())
+                    }
+                    if (uiCounter % 20 == 0) {
+                        notifyUiState()
+                    }
+                    if (frames < framesPerBlock || mixer.isSongFinished()) {
+                        onTrackNaturallyCompleted()
+                        break
+                    }
+                }
+            } finally {
+                runCatching {
+                    audioTrack.pause()
+                    audioTrack.flush()
+                    audioTrack.release()
+                }
+            }
+        }
+    }
+
+    private fun stopAudioLoop() {
+        renderJob?.cancel()
+        renderJob = null
+    }
+
+    private fun onTrackNaturallyCompleted() {
+        mainHandler.post {
+            when (repeatModeFlag) {
+                Player.REPEAT_MODE_ONE -> {
+                    mixer.seekToMs(0L)
+                    if (playWhenReadyFlag) startAudioLoop()
+                    invalidateState()
+                }
+                Player.REPEAT_MODE_OFF -> {
+                    if (currentIndex + 1 < playlistItems.size || shuffleFlag) {
+                        currentIndex = nextIndex(manual = false)
+                        loadCurrentTrack(0L)
+                    } else {
+                        playWhenReadyFlag = false
+                        playbackStateFlag = Player.STATE_ENDED
+                        invalidateState()
+                    }
+                }
+                else -> {
+                    currentIndex = nextIndex(manual = false)
+                    loadCurrentTrack(0L)
+                }
+            }
+        }
+    }
+
+    private fun nextIndex(manual: Boolean): Int {
+        if (playlistItems.size <= 1) return 0
+        if (shuffleFlag) {
+            val candidates = playlistItems.indices.filter { it != currentIndex }
+            return candidates.random()
+        }
+        return if (currentIndex + 1 < playlistItems.size) currentIndex + 1 else if (manual || repeatModeFlag == Player.REPEAT_MODE_ALL) 0 else currentIndex
+    }
+
+    private fun prevIndex(): Int {
+        if (playlistItems.size <= 1) return 0
+        return if (currentIndex - 1 >= 0) currentIndex - 1 else playlistItems.lastIndex
+    }
+
+    private fun notifyUiState() {
+        mainHandler.post { invalidateState() }
+    }
+}
