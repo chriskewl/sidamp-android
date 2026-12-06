@@ -27,8 +27,8 @@ class SidplayerEngine(musBytes: ByteArray) {
         )
     }
 
-    private data class CallFrame(val isDef: Boolean, val data: ByteArray? = null, val pc: Int = 0)
-    private data class PhraseRef(val data: ByteArray, val pc: Int)
+    internal data class CallFrame(val isDef: Boolean, val data: ByteArray? = null, val pc: Int = 0)
+    internal data class PhraseRef(val data: ByteArray, val pc: Int)
 
     class VoiceState(val index: Int, var data: ByteArray) {
         val rootData: ByteArray = data
@@ -77,7 +77,7 @@ class SidplayerEngine(musBytes: ByteArray) {
         var repPc: Int = 0
         var repCount: Int = 0
         var hasRep: Boolean = false
-        val calls = ArrayDeque<CallFrame>(8)
+        internal val calls = ArrayDeque<CallFrame>(8)
 
         var outFreq: Int = 0
         var outPw: Int = 2048
