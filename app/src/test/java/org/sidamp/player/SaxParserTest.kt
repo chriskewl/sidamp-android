@@ -122,4 +122,15 @@ class SaxParserTest {
         assertEquals(org.sidamp.player.format.PartMix.LEFT, plain.mixFor(1))
         assertEquals(org.sidamp.player.format.PartMix.RIGHT, plain.mixFor(2))
     }
+
+    @Test
+    fun lengthTicksArePlayerCallsAt60OnPalAndNtsc() {
+        val head = byteArrayOf(0x53, 0x41, 0x58, 1, 1, 6)
+        for (fl in listOf(0x08, 0x10, 0x00)) { // PAL, NTSC, unknown
+            val raw = head + sec("FL", byteArrayOf(fl.toByte())) +
+                sec("LN", byteArrayOf(0x10, 0x0E, 0x00)) + // 3600 ticks
+                sec("PT", byteArrayOf(1) + minimalMus()) + sec("EN", ByteArray(0))
+            assertEquals(60_000L, SaxParser.parse(raw).getOrThrow().durationMs())
+        }
+    }
 }

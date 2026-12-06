@@ -272,9 +272,11 @@ class MultiSidMixer(
 
                 // Check score-level end gate (isPastLastNote / ME / HLT)
                 if (mode != GapKillerMode.OFF_FULL_HLT) {
+                    // ME (the .SAX music end, in player calls) is where GAPLESS ends the song, as on
+                    // the C64. Without ME, fall back to the engines' own last-note detection.
                     val scoreDone = engines.all { it.isHalted } ||
-                        engines.all { it.isPastLastNote } ||
-                        (musicEndTicks > 0 && currentTick >= musicEndTicks && engines.all { it.isPastLastNote })
+                        if (musicEndTicks > 0) currentTick >= musicEndTicks
+                        else engines.all { it.isPastLastNote }
                     if (scoreDone) {
                         tailActive = true
                     } else {
