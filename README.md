@@ -9,7 +9,7 @@
 * **Direct Disk Image Mounting:** Open `.D64`, `.D71`, `.D81` (including 1581 CBM partitions), and `.DNP` images directly without extracting files first.
 * **Selectable MOS 6581 vs. MOS 8580 SID Synthesis:** Switch between the warm analog nonlinear filter curve of the **MOS 6581** and the crisp exponential filter & combined waveforms of the **MOS 8580** live inside **Settings**.
 * **First-Class Android Auto Support:** Browse *Favorites*, *All Songs*, *Folders & Disks*, or trigger voice search directly from your car's head unit with nearest-neighbor upscaled C64 pixel art.
-* **100% FOSS & Store-Ready:** Zero internet permissions, zero ads, zero proprietary SDKs, and `dependenciesInfo` disabled for reproducible **F-Droid**, **IzzyOnDroid**, **Obtainium**, and **Google Play** builds.
+* **100% FOSS & Store-Ready:** No ads, no tracking, no proprietary SDKs; it only goes online when you ask it to (opt-in features such as song-info lookup), and `dependenciesInfo` disabled for reproducible **F-Droid**, **IzzyOnDroid**, **Obtainium**, and **Google Play** builds.
 
 ---
 

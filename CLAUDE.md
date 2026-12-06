@@ -12,8 +12,11 @@ Use American spelling everywhere, on-screen text included.
 - Pushing a tag matching `v*` or `1.*` runs `.github/workflows/build-release.yml`: it builds the signed APK and
   AAB and publishes a GitHub release (a pre-release for R/RC tags). Chris asks for "a cut"; you bump, commit,
   tag and push.
-- The README promises: no internet permission, no ads, no proprietary SDKs; F-Droid / IzzyOnDroid / Obtainium /
-  Google Play. Keep it that way (no online lookups in the app).
+- The README promises: no ads, no tracking, no proprietary SDKs; F-Droid / IzzyOnDroid / Obtainium / Google Play.
+  Going online is allowed (Chris lifted the old "no internet" rule on 2026-12-06), but only for opt-in features that
+  are off by default and send nothing about the user (keeps F-Droid's Tracking anti-feature away). Use free/open
+  services (e.g. MusicBrainz), never one the app depends on to play music. Add the INTERNET permission only together
+  with the first feature that needs it.
 
 ## Formats
 - **.MUS / .STR / .WDS** (Compute!'s Sidplayer, as collected in the CGSC): .MUS = SID 1 (voices 1-3), .STR =

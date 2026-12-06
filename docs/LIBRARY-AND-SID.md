@@ -64,7 +64,7 @@ A .SID has no end marker: most tunes loop forever, some stop and leave silence, 
 SIDAmp works out each tune's ending in this order:
 
 1. **The HVSC song-length list** (`Songlengths.md5`): a length for every tune of every HVSC file, matched by the
-   file's fingerprint. Plain text, read from the device, never fetched online (no internet permission).
+   file's fingerprint. Plain text, read from the device. (Going online is allowed for opt-in features, but playback never depends on it.)
    **Open:** bundle it with the app, or have the user point SIDAmp at their own copy?
 2. **Scan ahead.** When a .SID is added (or first played), SIDAmp plays it silently, far faster than real time,
    for up to 10 minutes of song time, and watches for:
