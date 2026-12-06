@@ -91,4 +91,19 @@ class SaxParserTest {
         chip6581.applyRegisters(engine.registers)
         chip6581.renderSamples(pcm, 512)
     }
+
+    private fun minimalMus(): ByteArray = byteArrayOf(0x00, 0x10, 0, 0, 0, 0, 0, 0, 0, 0)
+
+    @Test
+    fun mustUnderstandSectionIsRefusedNotAliased() {
+        val head = byteArrayOf(0x53, 0x41, 0x58, 1, 1, 6)
+        // $D0 'T' is "PT" with bit 7 set: a different, unknown, must-understand type.
+        val bad = head + sec("\u00D0T", byteArrayOf(1) + minimalMus()) +
+            sec("PT", byteArrayOf(1) + minimalMus()) + sec("EN", ByteArray(0))
+        assertTrue(SaxParser.parse(bad).isFailure)
+        // An unknown type without bit 7 is skipped and the song still plays.
+        val ok = head + sec("ZZ", byteArrayOf(9, 9)) +
+            sec("PT", byteArrayOf(1) + minimalMus()) + sec("EN", ByteArray(0))
+        assertTrue(SaxParser.parse(ok).isSuccess)
+    }
 }

@@ -78,12 +78,16 @@ object SaxParser {
         while (pos + 4 <= bytes.size) {
             val b0 = bytes[pos].toInt() and 0xFF
             val b1 = bytes[pos + 1].toInt() and 0xFF
+            // Bit 7 of the first letter marks a must-understand type. It is part of the type code,
+            // so $D0 'T' is a different (unknown) type from "PT", never an alias of it.
             val mustUnderstand = (b0 and 0x80) != 0
-            val type = String(byteArrayOf((b0 and 0x7F).toByte(), b1.toByte()), Charsets.ISO_8859_1)
+            val type = String(byteArrayOf(b0.toByte(), b1.toByte()), Charsets.ISO_8859_1)
             val len = (bytes[pos + 2].toInt() and 0xFF) or ((bytes[pos + 3].toInt() and 0xFF) shl 8)
             pos += 4
 
             if (type == "EN") break
+            // No format-1 type has bit 7 set, so a reader-1 player refuses every such section.
+            if (mustUnderstand) error("NEEDS NEWER SIDAMP (unknown section " + String.format("%02X%02X", b0, b1) + ")")
             if (metadataOnly && (type == "PT" || type == "WD" || type == "PI")) break
 
             val safeEnd = (pos + len).coerceAtMost(bytes.size)
@@ -123,11 +127,7 @@ object SaxParser {
                         (picType == 2 && payload.size == 9218)
                     if (valid) pic = SaxPicture(picType, payload)
                 }
-                else -> {
-                    if (mustUnderstand) {
-                        error("Unsupported must-understand section: $type")
-                    }
-                }
+                else -> Unit // unknown, not must-understand: skip it
             }
             if (truncated) break
         }
