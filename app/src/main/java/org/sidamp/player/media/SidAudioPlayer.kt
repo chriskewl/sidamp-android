@@ -24,6 +24,9 @@ import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.sidamp.player.settings.PlayerPreferences
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -73,6 +76,11 @@ class SidAudioPlayer(
 
     private var renderJob: Job? = null
     private var loadJob: Job? = null
+
+    /** True while the queue is "the whole library": it then grows and shrinks with the library. */
+    private var queueFollowsLibrary: Boolean = true
+    /** Set once the saved song/queue has been restored at startup (or the listener picked one first). */
+    private var restoreDone: Boolean = false
     @Volatile private var currentDurationMs: Long = 180_000L
     /** The AudioTrack the render loop is writing to, so a stop can silence it at once. */
     @Volatile private var activeAudioTrack: AudioTrack? = null
@@ -162,6 +170,81 @@ class SidAudioPlayer(
                 mixer.tempoMultiplier = repository.tempoMultiplierForStep(step)
             }
         }
+        scope.launch {
+            // Wait until saved folders and files have reloaded, then put the listener back where
+            // they left off, and from then on keep the queue in step with the library.
+            repository.libraryReady.first { it }
+            val resume = repository.preferences.readResume()
+            mainHandler.post { restoreLastSession(resume) }
+            repository.tracks.collect { tracks -> mainHandler.post { syncQueueWithLibrary(tracks) } }
+        }
+    }
+
+    private fun itemFor(track: PlayableTrack): MediaItem = track.toMediaItem(
+        packageName = appContext.packageName,
+        isFavorite = track.id in repository.config.value.favorites
+    )
+
+    /** Rebuilds the last queue and loads the last song at its saved spot, paused. */
+    private fun restoreLastSession(resume: PlayerPreferences.ResumeState) {
+        if (restoreDone) return
+        restoreDone = true
+        if (playlistItems.isNotEmpty()) return // the listener already picked something
+        val library = repository.tracks.value
+        if (library.isEmpty()) return
+        val byId = library.associateBy { it.id }
+        val savedQueue = resume.queueIds?.mapNotNull { byId[it] }.orEmpty()
+        val queue = savedQueue.ifEmpty { library }
+        queueFollowsLibrary = savedQueue.isEmpty()
+        playlistItems = queue.map { itemFor(it) }.toMutableList()
+        shuffleFlag = resume.shuffle
+        repeatModeFlag = resume.repeatMode
+        val savedIndex = resume.mediaId?.let { id -> queue.indexOfFirst { it.id == id } } ?: -1
+        currentIndex = if (savedIndex >= 0) savedIndex else 0
+        // Missing song (folder removed, file deleted): start at the top instead.
+        loadCurrentTrack(if (savedIndex >= 0) resume.positionMs else 0L)
+    }
+
+    /** Keeps the queue matching the library as folders finish scanning or songs are added. */
+    private fun syncQueueWithLibrary(tracks: List<PlayableTrack>) {
+        if (playlistItems.isEmpty() || tracks.isEmpty()) return
+        val currentId = playlistItems.getOrNull(currentIndex)?.mediaId
+        val oldIds = playlistItems.map { it.mediaId }
+        val newItems: MutableList<MediaItem> = if (queueFollowsLibrary) {
+            tracks.map { t ->
+                if (t.id == currentId) playlistItems[currentIndex] else itemFor(t)
+            }.toMutableList().also { list ->
+                // The playing song vanished from the library: keep it so playback isn't cut off.
+                if (currentId != null && list.none { it.mediaId == currentId }) {
+                    list.add(currentIndex.coerceAtMost(list.size), playlistItems[currentIndex])
+                }
+            }
+        } else {
+            val known = tracks.map { it.id }.toHashSet()
+            playlistItems.filterIndexed { i, item -> i == currentIndex || item.mediaId in known }.toMutableList()
+        }
+        if (newItems.map { it.mediaId } == oldIds) return
+        playlistItems = newItems
+        currentIndex = newItems.indexOfFirst { it.mediaId == currentId }.coerceAtLeast(0)
+        notifyUiState()
+        saveResume()
+    }
+
+    /** Saves the song, spot, queue, shuffle and repeat, so a restart comes back here. */
+    private fun saveResume() {
+        val state = resumeSnapshot() ?: return
+        scope.launch(Dispatchers.IO) { runCatching { repository.preferences.saveResume(state) } }
+    }
+
+    private fun resumeSnapshot(): PlayerPreferences.ResumeState? {
+        val id = playlistItems.getOrNull(currentIndex)?.mediaId ?: return null
+        return PlayerPreferences.ResumeState(
+            mediaId = id,
+            positionMs = if (playbackStateFlag == Player.STATE_READY) mixer.currentPositionMs() else 0L,
+            queueIds = if (queueFollowsLibrary) null else playlistItems.map { it.mediaId },
+            shuffle = shuffleFlag,
+            repeatMode = repeatModeFlag
+        )
     }
 
     private fun requestFocus(): Boolean {
@@ -249,7 +332,11 @@ class SidAudioPlayer(
     }
 
     override fun handlePrepare(): ListenableFuture<*> {
+        // Still reloading the library at startup: the restore will load the song (and play it if
+        // play was pressed meanwhile), so don't build a queue from a half-loaded library.
+        if (playlistItems.isEmpty() && !restoreDone) return Futures.immediateVoidFuture()
         if (playlistItems.isEmpty()) {
+            queueFollowsLibrary = true
             val all = repository.tracks.value
             if (all.isNotEmpty()) {
                 val pkg = appContext.packageName
@@ -290,6 +377,7 @@ class SidAudioPlayer(
             abandonFocus()
             unregisterNoisyReceiver()
             stopAudioLoop()
+            saveResume() // paused: remember the exact spot
         }
         notifyUiState()
         return Futures.immediateVoidFuture()
@@ -300,7 +388,9 @@ class SidAudioPlayer(
         startIndex: Int,
         startPositionMs: Long
     ): ListenableFuture<*> {
+        restoreDone = true // the listener's own choice wins over the saved session
         playlistItems = mediaItems.toMutableList()
+        queueFollowsLibrary = mediaItems.map { it.mediaId } == repository.tracks.value.map { it.id }
         currentIndex = if (startIndex == C.INDEX_UNSET) 0 else startIndex.coerceIn(0, (playlistItems.size - 1).coerceAtLeast(0))
         val pos = if (startPositionMs == C.TIME_UNSET) 0L else startPositionMs.coerceAtLeast(0L)
         if (playlistItems.isNotEmpty()) {
@@ -336,6 +426,7 @@ class SidAudioPlayer(
             mixer.seekToMs(targetPos)
             repository.updateLiveTelemetry(mixer.activeLyricIndex, mixer.snapshotVoices())
             notifyUiState()
+            saveResume()
         }
         return Futures.immediateVoidFuture()
     }
@@ -343,12 +434,14 @@ class SidAudioPlayer(
     override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean): ListenableFuture<*> {
         shuffleFlag = shuffleModeEnabled
         notifyUiState()
+        saveResume()
         return Futures.immediateVoidFuture()
     }
 
     override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
         repeatModeFlag = repeatMode
         notifyUiState()
+        saveResume()
         return Futures.immediateVoidFuture()
     }
 
@@ -357,6 +450,7 @@ class SidAudioPlayer(
         playWhenReadyFlag = false
         abandonFocus()
         unregisterNoisyReceiver()
+        saveResume()
         stopAudioLoop()
         playbackStateFlag = Player.STATE_IDLE
         notifyUiState()
@@ -364,6 +458,10 @@ class SidAudioPlayer(
     }
 
     override fun handleRelease(): ListenableFuture<*> {
+        // Last save before the service goes away (swiped off while paused, or shut down).
+        resumeSnapshot()?.let { state ->
+            runCatching { runBlocking(Dispatchers.IO) { withTimeoutOrNull(500L) { repository.preferences.saveResume(state) } } }
+        }
         resumeOnFocusGain = false
         abandonFocus()
         unregisterNoisyReceiver()
@@ -400,6 +498,7 @@ class SidAudioPlayer(
                 repository.updateLiveTelemetry(mixer.activeLyricIndex, mixer.snapshotVoices())
                 playbackStateFlag = Player.STATE_READY
                 notifyUiState()
+                mainHandler.post { saveResume() }
 
                 if (playWhenReadyFlag && requestFocus()) {
                     registerNoisyReceiver()
@@ -456,6 +555,9 @@ class SidAudioPlayer(
                     }
                     if (uiCounter % 20 == 0) {
                         notifyUiState()
+                    }
+                    if (uiCounter % 250 == 0) {
+                        mainHandler.post { saveResume() } // every ~5 s while playing
                     }
                     if (frames < framesPerBlock || mixer.isSongFinished()) {
                         onTrackNaturallyCompleted()

@@ -12,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -96,6 +97,13 @@ class SongRepository(val appContext: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val artMemoryCache = ConcurrentHashMap<String, ByteArray>()
 
+    /** True once the built-in songs, saved folders and saved files have all been loaded at startup. */
+    private val _libraryReady = MutableStateFlow(false)
+    val libraryReady: StateFlow<Boolean> = _libraryReady.asStateFlow()
+
+    /** Folders already scanned this session, so a saved folder is not scanned twice. */
+    private val scannedTrees = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     private val _tracks = MutableStateFlow<List<PlayableTrack>>(emptyList())
     val tracks: StateFlow<List<PlayableTrack>> = _tracks.asStateFlow()
 
@@ -117,12 +125,21 @@ class SongRepository(val appContext: Context) {
     init {
         scope.launch {
             loadBuiltInDemo()
+            // Startup: reload everything the listener added before, then say the library is ready
+            // (the player waits for this before restoring the last song and queue).
+            val firstConfig = preferences.configFlow.first()
+            _config.value = firstConfig
+            for (uriStr in firstConfig.savedTreeUris) {
+                runCatching { scanFolderTree(Uri.parse(uriStr), persist = false) }
+            }
+            for (uriStr in preferences.readSavedFileUris()) {
+                runCatching { importSingleUri(Uri.parse(uriStr), persist = false) }
+            }
+            _libraryReady.value = true
             preferences.configFlow.collect { cfg ->
-                val prevTrees = _config.value.savedTreeUris
                 _config.value = cfg
-                val newTrees = cfg.savedTreeUris - prevTrees
-                for (uriStr in newTrees) {
-                    runCatching { scanFolderTree(Uri.parse(uriStr), persist = false) }
+                for (uriStr in cfg.savedTreeUris) {
+                    if (uriStr !in scannedTrees) runCatching { scanFolderTree(Uri.parse(uriStr), persist = false) }
                 }
             }
         }
@@ -179,7 +196,21 @@ class SongRepository(val appContext: Context) {
         _tracks.value = demos + _tracks.value.filter { it.id !in demoIds }
     }
 
-    suspend fun importSingleUri(uri: Uri): PlayableTrack? = withContext(Dispatchers.IO) {
+    /**
+     * Adds one file (song or disk image). With [persist], the file is remembered across restarts:
+     * Android's lasting read access is taken and the file is saved in the preferences. Files opened
+     * from another app (ACTION_VIEW) usually can't be kept that way and are then not remembered.
+     */
+    suspend fun importSingleUri(uri: Uri, persist: Boolean = true): PlayableTrack? = withContext(Dispatchers.IO) {
+        if (persist) {
+            val kept = runCatching {
+                appContext.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }.isSuccess
+            if (kept) preferences.addSavedFileUri(uri.toString())
+        }
         val doc = DocumentFile.fromSingleUri(appContext, uri)
         val name = doc?.name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "song.sax"
         val bytes = appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -237,6 +268,7 @@ class SongRepository(val appContext: Context) {
     }
 
     suspend fun scanFolderTree(treeUri: Uri, persist: Boolean = true): Int = withContext(Dispatchers.IO) {
+        scannedTrees.add(treeUri.toString())
         if (persist) {
             runCatching {
                 appContext.contentResolver.takePersistableUriPermission(

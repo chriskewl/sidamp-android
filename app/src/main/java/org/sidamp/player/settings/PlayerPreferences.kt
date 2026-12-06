@@ -6,10 +6,13 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 val Context.sidAmpDataStore: DataStore<Preferences> by preferencesDataStore(name = "sidamp_settings")
@@ -97,6 +100,57 @@ class PlayerPreferences(private val context: Context) {
         private val KEY_LYRIC_STYLE = stringPreferencesKey("lyric_style")
         private val KEY_FAVORITES = stringSetPreferencesKey("favorites")
         private val KEY_SAVED_TREES = stringSetPreferencesKey("saved_trees")
+        private val KEY_SAVED_FILES = stringSetPreferencesKey("saved_files")
+        private val KEY_RESUME_ID = stringPreferencesKey("resume_media_id")
+        private val KEY_RESUME_POS = longPreferencesKey("resume_position_ms")
+        private val KEY_RESUME_QUEUE = stringPreferencesKey("resume_queue")
+        private val KEY_RESUME_SHUFFLE = booleanPreferencesKey("resume_shuffle")
+        private val KEY_RESUME_REPEAT = intPreferencesKey("resume_repeat")
+        private const val REPEAT_ALL = 2 // Player.REPEAT_MODE_ALL
+    }
+
+    /**
+     * Where the listener left off. [queueIds] null means "the whole library, in library order";
+     * otherwise the exact queue (for example a favorites-only queue).
+     */
+    data class ResumeState(
+        val mediaId: String?,
+        val positionMs: Long,
+        val queueIds: List<String>?,
+        val shuffle: Boolean,
+        val repeatMode: Int
+    )
+
+    suspend fun readResume(): ResumeState {
+        val prefs = context.sidAmpDataStore.data.first()
+        return ResumeState(
+            mediaId = prefs[KEY_RESUME_ID],
+            positionMs = (prefs[KEY_RESUME_POS] ?: 0L).coerceAtLeast(0L),
+            queueIds = prefs[KEY_RESUME_QUEUE]?.takeIf { it.isNotEmpty() }?.split('\n'),
+            shuffle = prefs[KEY_RESUME_SHUFFLE] ?: false,
+            repeatMode = prefs[KEY_RESUME_REPEAT] ?: REPEAT_ALL
+        )
+    }
+
+    suspend fun saveResume(state: ResumeState) {
+        context.sidAmpDataStore.edit { prefs ->
+            if (state.mediaId != null) prefs[KEY_RESUME_ID] = state.mediaId else prefs.remove(KEY_RESUME_ID)
+            prefs[KEY_RESUME_POS] = state.positionMs.coerceAtLeast(0L)
+            prefs[KEY_RESUME_QUEUE] = state.queueIds?.joinToString("\n") ?: ""
+            prefs[KEY_RESUME_SHUFFLE] = state.shuffle
+            prefs[KEY_RESUME_REPEAT] = state.repeatMode
+        }
+    }
+
+    suspend fun readSavedFileUris(): Set<String> =
+        context.sidAmpDataStore.data.first()[KEY_SAVED_FILES] ?: emptySet()
+
+    suspend fun addSavedFileUri(uriString: String) {
+        context.sidAmpDataStore.edit { prefs ->
+            val cur = prefs[KEY_SAVED_FILES]?.toMutableSet() ?: mutableSetOf()
+            cur.add(uriString)
+            prefs[KEY_SAVED_FILES] = cur
+        }
     }
 
     val configFlow: Flow<SidAmpConfig> = context.sidAmpDataStore.data.map { prefs ->
