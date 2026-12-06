@@ -36,9 +36,8 @@ Use American spelling everywhere, on-screen text included.
   (`UTL`), shared by that part's three voices - a UTL in one voice changes later utility-length notes in the
   other two voices of the same part. This app already does that (`SidplayerEngine.utl` per engine). Keep it.
 - **`LN` / `ME` units (decided 2026-12-06, spec revised):** a tick is one player call; seconds = ticks / 60 on
-  PAL and NTSC alike. FL's video bits are information only and never change timing. ME is where the last note
-  ends: GAPLESS ends the song there. The app change is on branch `timing-60`; it merges together with the
-  re-saved test .SAX files from the CBM side (the old files have LN = seconds x 50).
+  PAL and NTSC alike. **Never let FL's PAL/NTSC bits change the time bar** (Chris's rule): the length shown is
+  the length listed. ME is where the last note ends: GAPLESS ends the song there. (Merged 2026-12-06.)
 
 ## Stereo and 8 SIDs
 - 1 part: mono (optionally mirrored to both SIDs). 2 parts: .MUS left, .STR right. A song's `MX` section overrides
@@ -57,7 +56,7 @@ Use American spelling everywhere, on-screen text included.
 - `ROLLCALL8.SAX` (in `test-songs/`, attached to test releases): 8 parts, 10 bars of 120 ticks (20 s at 60 calls/s). Bar k = part k alone (C4 E4 G4 C5 E5 G5
   C6 E6, pulse), alternating left/right; bars 9-10 = all eight as a C major chord. Already plays right here.
 - Built-in demos (`app/src/main/assets/demo/`, in this order at the top of the playlist): `SIDAmp Anthem.sax` and
-  `Johnny B Goode.sax` (re-saved with LN in player calls).
+  `Johnny B Goode.sax` (re-saved with LN in player calls; flagged NTSC).
 - `SIDAMPANTHEM.SAX` (Chris's anthem, fixed .STR; built-in demo 1): stereo + lyrics + Koala (DJ Wags); all six voices end together at tick 3840.
 - The nine .SAX test songs (CHERRYBOMB, DIEDINYOUR, FASTCAR, GYPSY, HAZYSHADEOF, HERECOMES, IGETWEAK,
   JOHNNYBGOODE, VAN HALEN) - mono and stereo, most with lyrics; `FASTCAR.SAX` carries a Koala picture (DJ Wags,
