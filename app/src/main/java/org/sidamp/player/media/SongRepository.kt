@@ -153,10 +153,10 @@ class SongRepository(val appContext: Context) {
 
     private fun loadBuiltInDemo() {
         runCatching {
-            val demoBytes = appContext.assets.open("demo/sidamp_theme.sax").use { it.readBytes() }
+            val demoBytes = appContext.assets.open("demo/sidampanthem.sax").use { it.readBytes() }
             val meta = SaxParser.parse(demoBytes, metadataOnly = true).getOrThrow()
             val demoTrack = PlayableTrack(
-                id = "asset://demo/sidamp_theme.sax",
+                id = "asset://demo/sidampanthem.sax",
                 title = meta.tags["TI"] ?: "SIDAmp Anthem",
                 artist = meta.tags["AR"] ?: "Chris Kewl & Mr. Meeseeks",
                 album = meta.tags["AL"] ?: "SIDAmp Official Soundtrack",
