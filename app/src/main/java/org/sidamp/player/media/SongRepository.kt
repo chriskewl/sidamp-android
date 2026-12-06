@@ -39,7 +39,9 @@ data class PlayableTrack(
     val hasLyrics: Boolean,
     val durationMs: Long,
     val isSax: Boolean,
-    val loader: suspend () -> SaxSong
+    val loader: suspend () -> SaxSong,
+    /** Where the song lives, so it can be saved in the library index and reloaded without a rescan. */
+    val source: TrackSource? = null
 ) {
     fun toMediaItem(
         packageName: String = "org.sidamp.player",
@@ -68,6 +70,16 @@ data class PlayableTrack(
             .setMediaMetadata(metaBuilder.build())
             .build()
     }
+}
+
+/** Where a song comes from (stored in the library index). */
+sealed class TrackSource {
+    data class Demo(val assetPath: String) : TrackSource()
+    data class SaxFile(val uri: String) : TrackSource()
+    /** A loose .MUS with its partner files (.STR = part 2, .SA3-.SA8 = parts 3-8, .WDS). */
+    data class MusFiles(val musUri: String, val stem: String, val parts: Map<Int, String>, val wdsUri: String?) : TrackSource()
+    /** A song inside a disk image; reloaded by reading the image again. */
+    data class DiskEntry(val imageUri: String, val imageName: String) : TrackSource()
 }
 
 data class ActiveSongDetails(
@@ -104,6 +116,9 @@ class SongRepository(val appContext: Context) {
     /** Folders already scanned this session, so a saved folder is not scanned twice. */
     private val scannedTrees = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    private val tracksLock = Any()
+    private val indexFile = java.io.File(appContext.filesDir, "library-index.json")
+
     private val _tracks = MutableStateFlow<List<PlayableTrack>>(emptyList())
     val tracks: StateFlow<List<PlayableTrack>> = _tracks.asStateFlow()
 
@@ -125,17 +140,36 @@ class SongRepository(val appContext: Context) {
     init {
         scope.launch {
             loadBuiltInDemo()
-            // Startup: reload everything the listener added before, then say the library is ready
-            // (the player waits for this before restoring the last song and queue).
+            val demos = _tracks.value
             val firstConfig = preferences.configFlow.first()
             _config.value = firstConfig
+
+            // 1) Instant start: the library index from last time (no folder scanning).
+            val cached = runCatching { readLibraryIndex() }.getOrNull().orEmpty()
+            if (cached.isNotEmpty()) {
+                setLibrary(demos + cached)
+                _libraryReady.value = true
+            }
+
+            // 2) Refresh quietly: rescan saved folders and files, add new songs, drop removed ones.
+            //    A folder or file that can't be read right now keeps its songs from the index.
+            val fresh = mutableListOf<PlayableTrack>()
             for (uriStr in firstConfig.savedTreeUris) {
-                runCatching { scanFolderTree(Uri.parse(uriStr), persist = false) }
+                scannedTrees.add(uriStr)
+                runCatching { collectTree(Uri.parse(uriStr)) }
+                    .onSuccess { fresh += it }
+                    .onFailure { fresh += cached.filter { t -> t.id.startsWith(uriStr) } }
             }
             for (uriStr in preferences.readSavedFileUris()) {
-                runCatching { importSingleUri(Uri.parse(uriStr), persist = false) }
+                runCatching { collectSingle(Uri.parse(uriStr)) }
+                    .onSuccess { fresh += it }
+                    .onFailure { fresh += cached.filter { t -> t.id == uriStr || t.id.startsWith("$uriStr#") } }
             }
+            val demoIds = demos.map { it.id }.toSet()
+            setLibrary(demos + fresh.filter { it.id !in demoIds }.distinctBy { it.id })
             _libraryReady.value = true
+            saveLibraryIndex()
+
             preferences.configFlow.collect { cfg ->
                 _config.value = cfg
                 for (uriStr in cfg.savedTreeUris) {
@@ -168,8 +202,15 @@ class SongRepository(val appContext: Context) {
         else -> 1.00
     }
 
-    /** Built-in songs, in playlist order. They always sit at the top of the list. */
-    private val builtInDemos = listOf("SIDAmp Anthem.sax", "Johnny B Goode.sax")
+    /**
+     * Built-in songs, in playlist order. They always sit at the top of the list. Test (debug) builds
+     * also carry the 8-SID test song from app/src/debug/assets; release builds don't have it.
+     */
+    private val builtInDemos: List<String>
+        get() {
+            val present = runCatching { appContext.assets.list("demo")?.toSet() }.getOrNull().orEmpty()
+            return listOf("SIDAmp Anthem.sax", "Johnny B Goode.sax", "SAX Roll Call 8.sax").filter { it in present }
+        }
 
     private fun loadBuiltInDemo() {
         val demos = builtInDemos.mapNotNull { file ->
@@ -186,14 +227,15 @@ class SongRepository(val appContext: Context) {
                     hasLyrics = meta.hasLyricsFlag,
                     durationMs = meta.durationMs(),
                     isSax = true,
-                    loader = { SaxParser.parse(bytes, metadataOnly = false).getOrThrow() }
+                    loader = { SaxParser.parse(bytes, metadataOnly = false).getOrThrow() },
+                    source = TrackSource.Demo("demo/$file")
                 )
             }.getOrNull()
         }
         if (demos.isEmpty()) return
         // Demos first, then whatever the user has added, keeping both orders.
         val demoIds = demos.map { it.id }.toSet()
-        _tracks.value = demos + _tracks.value.filter { it.id !in demoIds }
+        synchronized(tracksLock) { _tracks.value = demos + _tracks.value.filter { it.id !in demoIds } }
     }
 
     /**
@@ -211,20 +253,26 @@ class SongRepository(val appContext: Context) {
             }.isSuccess
             if (kept) preferences.addSavedFileUri(uri.toString())
         }
+        val added = collectSingle(uri)
+        addOrReplaceTracks(added)
+        saveLibraryIndex()
+        added.firstOrNull()
+    }
+
+    /** Reads one file (song or disk image) into songs, without adding them to the library. */
+    private suspend fun collectSingle(uri: Uri): List<PlayableTrack> = withContext(Dispatchers.IO) {
         val doc = DocumentFile.fromSingleUri(appContext, uri)
         val name = doc?.name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "song.sax"
         val bytes = appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: return@withContext null
+            ?: return@withContext emptyList()
 
         val lower = name.lowercase()
         when {
             DiskImageReader.isSupportedImageName(lower) -> {
-                val imported = parseDiskImageEntries(uri.toString(), name, bytes)
-                addOrReplaceTracks(imported)
-                imported.firstOrNull()
+                parseDiskImageEntries(uri.toString(), name, bytes)
             }
             lower.endsWith(".sax") || SaxParser.isSaxHeader(bytes) -> {
-                val meta = SaxParser.parse(bytes, metadataOnly = true).getOrNull() ?: return@withContext null
+                val meta = SaxParser.parse(bytes, metadataOnly = true).getOrNull() ?: return@withContext emptyList()
                 val track = PlayableTrack(
                     id = uri.toString(),
                     title = meta.tags["TI"]?.ifBlank { null } ?: name.substringBeforeLast('.'),
@@ -238,10 +286,10 @@ class SongRepository(val appContext: Context) {
                     loader = {
                         val raw = appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: bytes
                         SaxParser.parse(raw, metadataOnly = false).getOrThrow()
-                    }
+                    },
+                    source = TrackSource.SaxFile(uri.toString())
                 )
-                addOrReplaceTracks(listOf(track))
-                track
+                listOf(track)
             }
             lower.endsWith(".mus") -> {
                 val credits = PetsciiDecoder.decodeMusCredits(bytes)
@@ -258,12 +306,12 @@ class SongRepository(val appContext: Context) {
                     loader = {
                         val raw = appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: bytes
                         wrapLooseMusAsSax(name.substringBeforeLast('.'), raw, emptyMap(), null)
-                    }
+                    },
+                    source = TrackSource.MusFiles(uri.toString(), name.substringBeforeLast('.'), emptyMap(), null)
                 )
-                addOrReplaceTracks(listOf(track))
-                track
+                listOf(track)
             }
-            else -> null
+            else -> emptyList()
         }
     }
 
@@ -279,11 +327,19 @@ class SongRepository(val appContext: Context) {
             preferences.addSavedTreeUri(treeUri.toString())
         }
 
-        val rootDoc = DocumentFile.fromTreeUri(appContext, treeUri) ?: return@withContext 0
+        val discovered = collectTree(treeUri)
+        addOrReplaceTracks(discovered)
+        saveLibraryIndex()
+        discovered.size
+    }
+
+    /** Scans a saved folder into songs, without adding them to the library. */
+    private fun collectTree(treeUri: Uri): List<PlayableTrack> {
+        val rootDoc = DocumentFile.fromTreeUri(appContext, treeUri) ?: error("Folder not readable: $treeUri")
+        if (!rootDoc.canRead()) error("Folder not readable: $treeUri")
         val discovered = mutableListOf<PlayableTrack>()
         walkDocumentFolder(rootDoc, rootDoc.name ?: "Music Folder", discovered)
-        addOrReplaceTracks(discovered)
-        discovered.size
+        return discovered
     }
 
     private fun walkDocumentFolder(
@@ -323,7 +379,8 @@ class SongRepository(val appContext: Context) {
                                 val full = appContext.contentResolver.openInputStream(child.uri)?.use { it.readBytes() }
                                     ?: error("Cannot read ${child.uri}")
                                 SaxParser.parse(full, metadataOnly = false).getOrThrow()
-                            }
+                            },
+                            source = TrackSource.SaxFile(child.uri.toString())
                         )
                     )
                 }
@@ -364,7 +421,16 @@ class SongRepository(val appContext: Context) {
                                     appContext.contentResolver.openInputStream(it.uri)?.use { s -> s.readBytes() }
                                 }
                                 wrapLooseMusAsSax(name.substringBeforeLast('.'), musBytes, partsMap, wdsBytes)
-                            }
+                            },
+                            source = TrackSource.MusFiles(
+                                musUri = child.uri.toString(),
+                                stem = name.substringBeforeLast('.'),
+                                parts = buildMap {
+                                    if (strDoc != null) put(2, strDoc.uri.toString())
+                                    for ((pNum, docFile) in extraParts) put(pNum, docFile.uri.toString())
+                                },
+                                wdsUri = wdsDoc?.uri?.toString()
+                            )
                         )
                     )
                 }
@@ -403,7 +469,8 @@ class SongRepository(val appContext: Context) {
                             hasLyrics = meta.hasLyricsFlag,
                             durationMs = meta.durationMs(),
                             isSax = true,
-                            loader = { SaxParser.parse(entry.data, metadataOnly = false).getOrThrow() }
+                            loader = { SaxParser.parse(entry.data, metadataOnly = false).getOrThrow() },
+                            source = TrackSource.DiskEntry(baseId, diskName)
                         )
                     )
                 }
@@ -438,7 +505,8 @@ class SongRepository(val appContext: Context) {
                                     companions,
                                     wdsEntry?.data
                                 )
-                            }
+                            },
+                            source = TrackSource.DiskEntry(baseId, diskName)
                         )
                     )
                 }
@@ -542,9 +610,113 @@ class SongRepository(val appContext: Context) {
 
     private fun addOrReplaceTracks(incoming: List<PlayableTrack>) {
         if (incoming.isEmpty()) return
-        val map = LinkedHashMap<String, PlayableTrack>()
-        for (t in _tracks.value) map[t.id] = t
-        for (t in incoming) map[t.id] = t
-        _tracks.value = map.values.toList()
+        synchronized(tracksLock) {
+            val map = LinkedHashMap<String, PlayableTrack>()
+            for (t in _tracks.value) map[t.id] = t
+            for (t in incoming) map[t.id] = t
+            _tracks.value = map.values.toList()
+        }
+    }
+
+    private fun setLibrary(all: List<PlayableTrack>) {
+        synchronized(tracksLock) { _tracks.value = all }
+    }
+
+    // ------------------------------------------------------------------ library index
+    // A small JSON file listing every song found (not the built-in ones), so the next start can show
+    // the library and restore the last song at once, before the folders are rescanned.
+
+    private fun saveLibraryIndex() {
+        val songs = _tracks.value.filter { it.source != null && it.source !is TrackSource.Demo }
+        runCatching {
+            val arr = org.json.JSONArray()
+            for (t in songs) {
+                val o = org.json.JSONObject()
+                    .put("id", t.id).put("title", t.title).put("artist", t.artist).put("album", t.album)
+                    .put("folder", t.folderLabel).put("parts", t.declaredParts).put("lyrics", t.hasLyrics)
+                    .put("dur", t.durationMs).put("sax", t.isSax)
+                when (val src = t.source) {
+                    is TrackSource.SaxFile -> o.put("kind", "sax").put("uri", src.uri)
+                    is TrackSource.MusFiles -> {
+                        val parts = org.json.JSONObject()
+                        src.parts.forEach { (n, u) -> parts.put(n.toString(), u) }
+                        o.put("kind", "mus").put("uri", src.musUri).put("stem", src.stem).put("partUris", parts)
+                        src.wdsUri?.let { o.put("wds", it) }
+                    }
+                    is TrackSource.DiskEntry -> o.put("kind", "disk").put("uri", src.imageUri).put("image", src.imageName)
+                    else -> continue
+                }
+                arr.put(o)
+            }
+            val tmp = java.io.File(indexFile.parentFile, indexFile.name + ".tmp")
+            tmp.writeText(org.json.JSONObject().put("version", 1).put("songs", arr).toString())
+            tmp.renameTo(indexFile)
+        }
+    }
+
+    private fun readLibraryIndex(): List<PlayableTrack> {
+        if (!indexFile.exists()) return emptyList()
+        val root = org.json.JSONObject(indexFile.readText())
+        if (root.optInt("version") != 1) return emptyList()
+        val arr = root.getJSONArray("songs")
+        val out = ArrayList<PlayableTrack>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val uri = o.getString("uri")
+            val source: TrackSource = when (o.getString("kind")) {
+                "sax" -> TrackSource.SaxFile(uri)
+                "mus" -> {
+                    val parts = mutableMapOf<Int, String>()
+                    o.optJSONObject("partUris")?.let { p -> p.keys().forEach { k -> parts[k.toInt()] = p.getString(k) } }
+                    TrackSource.MusFiles(uri, o.optString("stem", "SONG"), parts, o.optString("wds").ifBlank { null })
+                }
+                "disk" -> TrackSource.DiskEntry(uri, o.optString("image", "DISK"))
+                else -> continue
+            }
+            val id = o.getString("id")
+            out += PlayableTrack(
+                id = id,
+                title = o.optString("title"),
+                artist = o.optString("artist"),
+                album = o.optString("album"),
+                folderLabel = o.optString("folder"),
+                declaredParts = o.optInt("parts", 1),
+                hasLyrics = o.optBoolean("lyrics"),
+                durationMs = o.optLong("dur", 180_000L),
+                isSax = o.optBoolean("sax"),
+                loader = loaderFor(id, source),
+                source = source
+            )
+        }
+        return out
+    }
+
+    private fun readUriBytes(uri: String): ByteArray =
+        appContext.contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
+            ?: error("Cannot read $uri")
+
+    /** Rebuilds a song's loader from its index entry. */
+    private fun loaderFor(id: String, source: TrackSource): suspend () -> SaxSong = when (source) {
+        is TrackSource.Demo -> {
+            { SaxParser.parse(appContext.assets.open(source.assetPath).use { it.readBytes() }, metadataOnly = false).getOrThrow() }
+        }
+        is TrackSource.SaxFile -> {
+            { SaxParser.parse(readUriBytes(source.uri), metadataOnly = false).getOrThrow() }
+        }
+        is TrackSource.MusFiles -> {
+            {
+                val parts = source.parts.mapValues { (_, u) -> readUriBytes(u) }
+                val wds = source.wdsUri?.let { runCatching { readUriBytes(it) }.getOrNull() }
+                wrapLooseMusAsSax(source.stem, readUriBytes(source.musUri), parts, wds)
+            }
+        }
+        is TrackSource.DiskEntry -> {
+            {
+                val image = readUriBytes(source.imageUri)
+                val song = parseDiskImageEntries(source.imageUri, source.imageName, image).firstOrNull { it.id == id }
+                    ?: error("Song not found on ${source.imageName}")
+                song.loader()
+            }
+        }
     }
 }

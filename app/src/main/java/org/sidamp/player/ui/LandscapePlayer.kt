@@ -8,6 +8,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -90,6 +92,11 @@ private val TimeGrey = Color(0xFF9E9E9E)
 private val VoiceColors = listOf(
     Color(0xFFC46C71), Color(0xFFEDF171), Color(0xFF706DEB),
     Color(0xFFFF9E9E), Color(0xFFA9FF9F), Color(0xFF75CEC8)
+)
+/** With more than 2 SIDs, color by part (SID) so each of the 8 parts is told apart. */
+private val PartColors = listOf(
+    Color(0xFFC46C71), Color(0xFFEDF171), Color(0xFF706DEB), Color(0xFFA9FF9F),
+    Color(0xFF75CEC8), Color(0xFFDD8855), Color(0xFFB07FD9), Color(0xFFFFFFFF)
 )
 private val NoteNames = listOf("C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-")
 private const val PAGER_MIDDLE = 10_000 // large page count so swiping wraps around both ways
@@ -440,11 +447,17 @@ private fun KeyboardMode(
     } else {
         val left = voices.filter { song.mixFor(partOf(it)) != PartMix.RIGHT }
         val right = voices.filter { song.mixFor(partOf(it)) == PartMix.RIGHT }
-        val leftLabel = if (partNumbers.size == 2) "LEFT SID · VOICES 1-3" else "LEFT"
-        val rightLabel = if (partNumbers.size == 2) "RIGHT SID · VOICES 4-6" else "RIGHT"
+        val leftParts = partNumbers.filter { song.mixFor(it) != PartMix.RIGHT }
+        val rightParts = partNumbers.filter { song.mixFor(it) == PartMix.RIGHT }
+        val leftLabel = if (partNumbers.size == 2) "LEFT SID · VOICES 1-3" else "LEFT · PARTS ${leftParts.joinToString(" ")}"
+        val rightLabel = if (partNumbers.size == 2) "RIGHT SID · VOICES 4-6" else "RIGHT · PARTS ${rightParts.joinToString(" ")}"
         listOf(leftLabel to left, rightLabel to right)
     }
     val title = (song.tags["TI"] ?: track?.title ?: "").uppercase()
+    val byPart = partNumbers.size > 2
+    val colorOf: (VoiceTelemetry) -> Color = { v ->
+        if (byPart) PartColors[(partOf(v) - 1).coerceIn(0, PartColors.lastIndex)] else voiceColor(v.voiceNumber)
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 16.dp), contentAlignment = Alignment.TopCenter) {
         val kbHeight = ((maxHeight - 90.dp) / sides.size - 40.dp).coerceIn(48.dp, 120.dp)
@@ -457,15 +470,22 @@ private fun KeyboardMode(
                 Column(Modifier.fillMaxWidth()) {
                     Text(label, fontFamily = C64MonoFontFamily, fontSize = 11.sp, color = InfoLabel)
                     Spacer(Modifier.height(6.dp))
-                    PianoKeys(sideVoices, Modifier.fillMaxWidth().height(kbHeight))
+                    PianoKeys(sideVoices, colorOf, Modifier.fillMaxWidth().height(kbHeight))
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        sideVoices.forEach { v ->
+                    // One line, never squeezed: with 2 SIDs all voices are listed; with more, only the
+                    // voices sounding right now (so 12 voices a side can't push the other keyboard away).
+                    val shown = if (byPart) sideVoices.filter { it.gateOn && it.semitone >= 0 } else sideVoices
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        modifier = Modifier.height(16.dp).horizontalScroll(rememberScrollState(), enabled = false)
+                    ) {
+                        shown.forEach { v ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Box(Modifier.size(10.dp).background(voiceColor(v.voiceNumber)))
+                                Box(Modifier.size(10.dp).background(colorOf(v)))
                                 Text(
-                                    "V${v.voiceNumber} " + if (v.gateOn && v.semitone >= 0) noteName(v.semitone) else "---",
-                                    fontFamily = C64MonoFontFamily, fontSize = 11.sp,
+                                    (if (byPart) "P${partOf(v)} " else "V${v.voiceNumber} ") +
+                                        if (v.gateOn && v.semitone >= 0) noteName(v.semitone) else "---",
+                                    fontFamily = C64MonoFontFamily, fontSize = 11.sp, maxLines = 1, softWrap = false,
                                     color = if (v.gateOn) C64LightGrey else InfoLabel
                                 )
                             }
@@ -484,7 +504,7 @@ private fun noteName(semitone: Int) = NoteNames[semitone % 12] + (semitone / 12)
 
 /** Six octaves, C1-B6. Keys light up in each sounding voice's color. */
 @Composable
-private fun PianoKeys(voices: List<VoiceTelemetry>, modifier: Modifier) {
+private fun PianoKeys(voices: List<VoiceTelemetry>, colorOf: (VoiceTelemetry) -> Color, modifier: Modifier) {
     Canvas(modifier.background(Color.Black)) {
         val firstSemitone = 12 // C1
         val octaves = 6
@@ -494,7 +514,7 @@ private fun PianoKeys(voices: List<VoiceTelemetry>, modifier: Modifier) {
         val blackW = whiteW * 0.62f
         val blackH = size.height * 0.62f
         val lit = HashMap<Int, Color>()
-        voices.forEach { v -> if (v.gateOn && v.semitone >= 0) lit[v.semitone] = voiceColor(v.voiceNumber) }
+        voices.forEach { v -> if (v.gateOn && v.semitone >= 0) lit[v.semitone] = colorOf(v) }
 
         for (i in 0 until whiteCount) {
             val semitone = firstSemitone + (i / 7) * 12 + whitePattern[i % 7]

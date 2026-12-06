@@ -44,6 +44,11 @@ Use American spelling everywhere, on-screen text included.
   PAL and NTSC alike. **Never let FL's PAL/NTSC bits change the time bar** (Chris's rule): the length shown is
   the length listed. ME is where the last note ends: GAPLESS ends the song there. (Merged 2026-12-06.)
 
+## Library index
+- `library-index.json` (app files dir) lists every song found with its `TrackSource` (SAX file, MUS set, disk entry),
+  so startup is instant; a background rescan then adds/drops songs. A folder or file that can't be read keeps its
+  indexed songs. Built-in songs are not in the index.
+
 ## Stereo and 8 SIDs
 - 1 part: mono (optionally mirrored to both SIDs). 2 parts: .MUS left, .STR right. A song's `MX` section overrides
   any part's placement; panning goes by the part's real number, not its position in the list.
@@ -58,7 +63,8 @@ Use American spelling everywhere, on-screen text included.
   columns 30-129, double each pixel's width. Not in the spec yet.
 
 ## Test files (ask Chris for them) and what they must do
-- `ROLLCALL8.SAX` (in `test-songs/`, attached to test releases): 8 parts, 10 bars of 120 ticks (20 s at 60 calls/s). Bar k = part k alone (C4 E4 G4 C5 E5 G5
+- `ROLLCALL8.SAX` (in `test-songs/`, attached to test releases, and built into debug builds as the third song via
+  `app/src/debug/assets/demo/SAX Roll Call 8.sax`; release builds don't carry it): 8 parts, 10 bars of 120 ticks (20 s at 60 calls/s). Bar k = part k alone (C4 E4 G4 C5 E5 G5
   C6 E6, pulse), alternating left/right; bars 9-10 = all eight as a C major chord. Already plays right here.
 - Built-in demos (`app/src/main/assets/demo/`, in this order at the top of the playlist): `SIDAmp Anthem.sax` and
   `Johnny B Goode.sax` (re-saved with LN in player calls; flagged NTSC).
