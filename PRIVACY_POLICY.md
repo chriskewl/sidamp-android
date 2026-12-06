@@ -9,4 +9,4 @@ SIDAmp is free, open-source software licensed under the GNU General Public Licen
 3. **Storage Access:** When you select songs, folders, or Commodore disk images, SIDAmp uses Android's standard Storage Access Framework (SAF) strictly in read-only mode to play your local music files and remember your bookmarked folders and favorites locally on your device.
 4. **Android Auto:** When connected to Android Auto, track metadata and album artwork are rendered locally to your vehicle's head unit via AndroidX Media3 without external network communication.
 
-For questions or source code inspection, visit the official SIDAmp GitHub repository.
+For questions or source code inspection, visit the official SIDAmp GitHub repository: https://github.com/chriskewl/sidamp-android

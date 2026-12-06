@@ -192,7 +192,7 @@ class SidAudioPlayer(
         return Futures.immediateVoidFuture()
     }
 
-    override fun handleSetShuffleMode(shuffleModeEnabled: Boolean): ListenableFuture<*> {
+    override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean): ListenableFuture<*> {
         shuffleFlag = shuffleModeEnabled
         notifyUiState()
         return Futures.immediateVoidFuture()

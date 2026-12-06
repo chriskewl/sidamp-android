@@ -169,7 +169,7 @@ object SaxParser {
     fun sanitizeTagText(b: ByteArray): String = buildString(b.size.coerceAtMost(64)) {
         for (i in 0 until b.size.coerceAtMost(64)) {
             val c = (b[i].toInt() and 0xFF).toChar()
-            append(if (c.code in 32..126 && c !in "\^_`{|}~") c else ' ')
+            append(if (c.code in 32..126 && c !in "\\^_`{|}~") c else ' ')
         }
     }.trim()
 }

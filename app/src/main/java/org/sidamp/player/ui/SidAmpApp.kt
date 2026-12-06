@@ -960,7 +960,7 @@ private fun ConfigAndAboutScreen(
                 }
                 Text("Package: org.sidamp.player", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = C64LightGrey)
                 Text("Creator & Original C64 SIDAmp / .SAX Format: Chris Kewl", fontSize = 13.sp, color = Color.White)
-                Text("Co-Developer (Android & Android Auto Port): Mr. Meeseeks ("Caaan do!")", fontSize = 13.sp, color = C64Cyan)
+                Text("Co-Developer (Android & Android Auto Port): Mr. Meeseeks (\"Caaan do!\")", fontSize = 13.sp, color = C64Cyan)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Free & Open Source Software licensed under the GNU General Public License v3.0 (GPLv3). " +
