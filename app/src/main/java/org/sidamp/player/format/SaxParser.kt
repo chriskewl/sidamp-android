@@ -1,6 +1,7 @@
 package org.sidamp.player.format
 
-enum class VideoClock(val hz: Int) { UNKNOWN(60), PAL(50), NTSC(60) }
+/** FL video bits. Information only: timing is 60 player calls a second on both. */
+enum class VideoClock { UNKNOWN, PAL, NTSC }
 
 data class SaxPicture(val type: Int, val data: ByteArray)
 
@@ -18,14 +19,15 @@ data class SaxSong(
     val wdsBytes: ByteArray?,
     val picture: SaxPicture?
 ) {
-    fun durationMs(fallbackHz: Int = 60): Long {
+    /** LN in milliseconds. A tick is one player call: 60 a second on PAL and NTSC (spec, 2026-12-06). */
+    fun durationMs(): Long {
         val ticks = lengthTicks ?: return 0L
-        val hz = when (videoClock) {
-            VideoClock.PAL -> 50
-            VideoClock.NTSC -> 60
-            VideoClock.UNKNOWN -> fallbackHz
-        }
-        return (ticks * 1000L) / hz
+        return ticks * 1000L / PLAYER_CALLS_PER_SECOND
+    }
+
+    companion object {
+        /** Sidplayer's own CIA timer calls the player 60 times a second whatever the video system. */
+        const val PLAYER_CALLS_PER_SECOND = 60L
     }
 }
 
