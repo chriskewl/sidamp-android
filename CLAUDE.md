@@ -54,7 +54,7 @@ Use American spelling everywhere, on-screen text included.
   columns 30-129, double each pixel's width. Not in the spec yet.
 
 ## Test files (ask Chris for them) and what they must do
-- `ROLLCALL8.SAX`: 8 parts, 10 bars of 120 ticks (20 s at 60 calls/s). Bar k = part k alone (C4 E4 G4 C5 E5 G5
+- `ROLLCALL8.SAX` (in `test-songs/`, attached to test releases): 8 parts, 10 bars of 120 ticks (20 s at 60 calls/s). Bar k = part k alone (C4 E4 G4 C5 E5 G5
   C6 E6, pulse), alternating left/right; bars 9-10 = all eight as a C major chord. Already plays right here.
 - `SIDAMPANTHEM.SAX` (Chris's anthem, fixed .STR): stereo + lyrics; all six voices end together at tick 3840.
 - The nine .SAX test songs (CHERRYBOMB, DIEDINYOUR, FASTCAR, GYPSY, HAZYSHADEOF, HERECOMES, IGETWEAK,
