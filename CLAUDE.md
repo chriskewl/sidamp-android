@@ -1,0 +1,61 @@
+# SIDAmp for Android - notes for Claude
+
+This repo is the Android edition of SIDAmp, by Chris Kewl (chriskewl.com). The C64 edition (SIDAmp and SIDAMP
+STUDIO, 6502 assembly) lives in its own repo, `sidamp-cbm` (renamed from `sidamp`) and its own Claude chat.
+**The C64 is the reference:** when this app and a real C64 running SIDAmp disagree, the C64 is right.
+
+Chris tests on his phone and in Android Auto; you can't run the app here, so say what to check after a change.
+Use American spelling everywhere, on-screen text included.
+
+## Releases
+- `app/build.gradle.kts` holds `versionName` (now `1.0R2`) and `versionCode`; bump both for a release.
+- Pushing a tag matching `v*` or `1.*` runs `.github/workflows/build-release.yml`: it builds the signed APK and
+  AAB and publishes a GitHub release (a pre-release for R/RC tags). Chris asks for "a cut"; you bump, commit,
+  tag and push.
+- The README promises: no internet permission, no ads, no proprietary SDKs; F-Droid / IzzyOnDroid / Obtainium /
+  Google Play. Keep it that way (no online lookups in the app).
+
+## Formats
+- **.MUS / .STR / .WDS** (Compute!'s Sidplayer, as collected in the CGSC): .MUS = SID 1 (voices 1-3), .STR =
+  SID 2 (voices 4-6), .WDS = lyrics, advanced by the song's FLG commands.
+- **.SAX** (SIDAmp's one-file song): ask Chris for the spec doc ("SIDAmp .SAX File Format Spec", he can export it
+  as Markdown). Header `SAX`, format 1, minimum reader 1, header size 6; then sections of 2 letters + 2-byte
+  length + value, ending with `EN`. `PT` parts 1-8 = .MUS, .STR, .SA3-.SA8 (each byte for byte, load address
+  included). `FL` bits 0-2 = parts - 1, bits 3-4 = video (01 PAL, 10 NTSC), bit 5 = has lyrics. `WD` = the
+  .WDS. `PI` = picture: type 1 Koala (10,003 bytes), type 2 Doodle (9,218); 3-127 reserved; 128-255 reserved for
+  C64U full-screen pictures (128/129 = 384x256, 4 bits a pixel, without/with a 16-color palette: proposed, not
+  in the spec yet). Tags (TI AR AL YR RD GN BP CO LY AN SY TK) are ASCII, up to 64 bytes. Skip unknown sections;
+  refuse an unknown section whose first letter has bit 7 set; never drop unknown sections when rewriting.
+- Commodore file names are at most 16 characters; warn when saving a longer .SAX name (a C64 drive won't see it).
+
+## Timing rules (Sidplayer, as the C64 plays it)
+- The player is called **60 times a second on both PAL and NTSC**: Sidplayer runs its own CIA timer (base
+  16,421 cycles on PAL, 17,045 on NTSC; the `JIF` command shifts it by 64-cycle steps). Not 50 on PAL.
+- Each part (each SID) has its **own** tempo (`TEM`, whole note = TEM ticks) and its **own** utility length
+  (`UTL`), shared by that part's three voices - a UTL in one voice changes later utility-length notes in the
+  other two voices of the same part. This app already does that (`SidplayerEngine.utl` per engine). Keep it.
+- **Open question - `LN` / `ME` units:** the spec says a tick is a video frame (50/s PAL); that's wrong, and the
+  C64 side is fixing it (proposal: a tick is one player call, seconds = ticks / 60, on PAL and NTSC). Today's
+  test files were made with LN = seconds x 50 and FL = PAL, so a player counting real ticks ends them about a
+  sixth early. Wait for Chris's decision; then both apps change together.
+
+## Stereo and 8 SIDs
+- 1 part: mono (optionally mirrored to both SIDs). 2 parts: .MUS left, .STR right.
+- 8 parts (C64U layout, confirmed by the official "Tuneful Eight" config): odd parts left, even parts right.
+  On the C64U: part 1 $D400, 2 $D420, 3 $D480, 4 $D4A0, 5 $D500, 6 $D520, 7 $D580, 8 $D5A0 (UltiSID 1 at $D400
+  panned left and UltiSID 2 at $D420 panned right, range split 1/4 on A7,A8). This app already pans odd/even.
+
+## Pictures and Android Auto
+- Koala/Doodle are 160x200 double-wide pixels (320x200 on screen). Scale with sharp pixels (nearest neighbor).
+- For square album art (Android Auto wants it square, ~512x512 or more): pad a type 1/2 picture to a square;
+  a future "square cover" type would keep the art in the middle 100 Koala columns (200x200 on screen) - crop
+  columns 30-129, double each pixel's width. Not in the spec yet.
+
+## Test files (ask Chris for them) and what they must do
+- `ROLLCALL8.SAX`: 8 parts, 10 bars of 120 ticks (20 s at 60 calls/s). Bar k = part k alone (C4 E4 G4 C5 E5 G5
+  C6 E6, pulse), alternating left/right; bars 9-10 = all eight as a C major chord. Already plays right here.
+- `SIDAMPANTHEM.SAX` (Chris's anthem, fixed .STR): stereo + lyrics; all six voices end together at tick 3840.
+- The nine .SAX test songs (CHERRYBOMB, DIEDINYOUR, FASTCAR, GYPSY, HAZYSHADEOF, HERECOMES, IGETWEAK,
+  JOHNNYBGOODE, VAN HALEN) - mono and stereo, most with lyrics; `FASTCAR.SAX` carries a Koala picture (DJ Wags,
+  Chris's character).
+- The CGSC folders (/CGSC/DC Star, DC Star and Cpr, DC Starr: hundreds of songs, sub-folders, long names).
