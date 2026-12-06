@@ -1,5 +1,6 @@
 package org.sidamp.player.engine
 
+import org.sidamp.player.format.PartMix
 import org.sidamp.player.format.SaxSong
 import org.sidamp.player.format.VideoClock
 import org.sidamp.player.settings.ClockPreference
@@ -29,6 +30,10 @@ class MultiSidMixer(
     val sampleRate: Int = 48000
 ) {
     private var partBytes: List<ByteArray> = emptyList()
+    /** Where each loaded part plays (same order as partBytes), from MX or the odd-left/even-right default. */
+    private var partMix: List<PartMix> = emptyList()
+    /** True when the song's MX names a placement for part 1 of a mono song. */
+    private var monoHasMx: Boolean = false
     private var engines: Array<SidplayerEngine> = emptyArray()
     private var chips: Array<SidChip> = emptyArray()
 
@@ -79,8 +84,12 @@ class MultiSidMixer(
 
     @Synchronized
     fun loadSong(song: SaxSong, config: SidAmpConfig) {
-        val orderedParts = (1..8).mapNotNull { song.parts[it] }
-        partBytes = orderedParts
+        // Keep each part's real number: a song with parts 1 and 3 plays both on the left.
+        val partNumbers = (1..8).filter { song.parts.containsKey(it) }
+        partBytes = partNumbers.map { song.parts.getValue(it) }
+        partMix = partNumbers.map { song.mixFor(it) }
+        monoHasMx = partNumbers.size == 1 &&
+            ((song.mixBytes?.getOrNull(0)?.toInt() ?: 0) and 0xFF) in 1..3
 
         useNtscCrystal = when (config.clockPreference) {
             ClockPreference.FORCE_NTSC -> true
@@ -296,12 +305,11 @@ class MultiSidMixer(
                     val env = chips[cIdx].maxEnvelopeLevel()
                     if (env > maxEnv) maxEnv = env
 
-                    val pan = if (engines.size == 1 && !monoMirror) {
-                        0f
-                    } else if (cIdx % 2 == 0) {
-                        -sep
+                    val pan = if (engines.size == 1) {
+                        // Mono: centered (mirrored to both SIDs or not), unless MX places part 1.
+                        if (monoHasMx) panOf(partMix[0], sep) else 0f
                     } else {
-                        sep
+                        panOf(partMix.getOrElse(cIdx) { if (cIdx % 2 == 0) PartMix.LEFT else PartMix.RIGHT }, sep)
                     }
                     val gainL = ((1f - pan) * 0.5f + 0.25f) * norm
                     val gainR = ((1f + pan) * 0.5f + 0.25f) * norm
@@ -360,5 +368,11 @@ class MultiSidMixer(
             if (gapCutoffReached) break
         }
         return writtenFrames
+    }
+
+    private fun panOf(mix: PartMix, sep: Float): Float = when (mix) {
+        PartMix.LEFT -> -sep
+        PartMix.RIGHT -> sep
+        PartMix.CENTER -> 0f
     }
 }

@@ -40,7 +40,7 @@ Rules:
 
 - **Must-understand sections:** if the first letter of the type has bit 7 set, a reader that doesn't know the type must refuse the file. Otherwise a reader skips any type it doesn't know.
 - **Each type at most once**, except PT, which appears once per music part. If a file holds a type (or a part number) more than once anyway, readers use the first and ignore the rest.
-- **Writers use the canonical order** (FL, tags, LN, ME, PT parts in order, WD, PI, EN): small facts first so a reader can list a song without reading its music, and the optional picture last so a reader can stop early. Readers accept any order.
+- **Writers use the canonical order** (FL, tags, LN, ME, MX, PT parts in order, WD, PI, EN): small facts first so a reader can list a song without reading its music, and the optional picture last so a reader can stop early. Readers accept any order.
 - **EN (length 0) ends the file.** A file that ends without EN is cut short; a reader may still play it if part 1 arrived whole.
 - **Bad data never stops playback when the music is intact.** A section whose length runs past the end of the file ends the file there. FL, LN or ME with the wrong length is ignored. A PT with a part number outside 1-8 is skipped. A PI with a picture of the wrong size is skipped. Text with characters outside the tag set is shown with a space in their place.
 
@@ -57,6 +57,7 @@ PT part 1 is the only required section; everything else is optional.
 | ME | 3 bytes: music end in player ticks | Where the last note finishes; SIDAmp's GAPLESS ends the song here |
 | PI | 1 byte picture type, then the picture file byte for byte | Type 1: Koala, 10003 bytes, loads at $6000. Type 2: Doodle, 9218 bytes, loads at $5C00. Types 3-127 reserved for other stock pictures, 128-255 for C64U-only pictures (full-screen, borderless). A reader skips a type it doesn't know |
 | WR | Text: what wrote the file | e.g. "SIDAMP STUDIO V1.00", "SAXTOOL 1.1" |
+| MX | 1 byte per music part, in part order: 0 default, 1 left, 2 right, 3 center | How the song wants its parts mixed. All parts center = a mono mix of a stereo (or 8-part) song. Without MX, or for a part with no byte or 0, the default applies: odd parts left, even parts right. For players that mix in software (Android, Desktop); on the C64 the hardware decides which speaker each SID feeds, so SIDAmp may only show it. (Added 2026-12-06.) |
 | EN | Nothing (length 0) | End of the file |
 
 **Tags** are text sections, up to 64 bytes each, with no end byte (the length says where they stop). The text is plain ASCII limited to what both a PC and a C64 can show: space, A-Z, a-z, 0-9 and punctuation except \\ ^ \_ \` { | } \~. A PC reads it as is; Studio converts to and from PETSCII on load and save, so capitals come out right on both. The PC tool turns accented letters into plain ones (é becomes e) and refuses any other character with a warning. Readers show any character outside the set as a space:
@@ -141,7 +142,7 @@ VAN HALEN.MUS (10,487 bytes, mono, no lyrics) packed with a title becomes a 10,5
 - **Disk file type:** PRG, like .SID and .MUS files.
 - **Pictures on a stock machine:** lyrics or pictures, chosen in Config; the file always keeps PI.
 - **Studio's save:** classic files, .SAX, or both.
-- **Music parts:** 1-8 (.MUS, .STR, .SA3-.SA8), so the C64U port can add SIDs without a format change. Odd parts play left, even parts right. (Added 2026-12-06.)
+- **Music parts:** 1-8 (.MUS, .STR, .SA3-.SA8), so the C64U port can add SIDs without a format change. Odd parts play left, even parts right, unless the song's MX section says otherwise (Android and Desktop honor MX; the C64's hardware decides). (Added 2026-12-06.)
 
 ---
 

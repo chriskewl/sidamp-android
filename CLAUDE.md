@@ -18,13 +18,14 @@ Use American spelling everywhere, on-screen text included.
 ## Formats
 - **.MUS / .STR / .WDS** (Compute!'s Sidplayer, as collected in the CGSC): .MUS = SID 1 (voices 1-3), .STR =
   SID 2 (voices 4-6), .WDS = lyrics, advanced by the song's FLG commands.
-- **.SAX** (SIDAmp's one-file song): ask Chris for the spec doc (`docs/SAX-FORMAT.md`; Chris exports updates from
-  "SIDAmp .SAX File Format Spec"). Header `SAX`, format 1, minimum reader 1, header size 6; then sections of 2 letters + 2-byte
+- **.SAX** (SIDAmp's one-file song): the spec is `docs/SAX-FORMAT.md` (Chris exports
+  updates from "SIDAmp .SAX File Format Spec"). Header `SAX`, format 1, minimum reader 1, header size 6; then sections of 2 letters + 2-byte
   length + value, ending with `EN`. `PT` parts 1-8 = .MUS, .STR, .SA3-.SA8 (each byte for byte, load address
   included). `FL` bits 0-2 = parts - 1, bits 3-4 = video (01 PAL, 10 NTSC), bit 5 = has lyrics. `WD` = the
   .WDS. `PI` = picture: type 1 Koala (10,003 bytes), type 2 Doodle (9,218); 3-127 reserved; 128-255 reserved for
   C64U full-screen pictures (128/129 = 384x256, 4 bits a pixel, without/with a 16-color palette: proposed, not
-  in the spec yet). Tags (TI AR AL YR RD GN BP CO LY AN SY TK) are ASCII, up to 64 bytes. Skip unknown sections;
+  in the spec yet). `MX` = one byte per part (0 default, 1 left, 2 right, 3 center; the app honors it).
+  Tags (TI AR AL YR RD GN BP CO LY AN SY TK) are ASCII, up to 64 bytes. Skip unknown sections;
   refuse an unknown section whose first letter has bit 7 set; never drop unknown sections when rewriting.
 - Commodore file names are at most 16 characters; warn when saving a longer .SAX name (a C64 drive won't see it).
 
@@ -40,7 +41,8 @@ Use American spelling everywhere, on-screen text included.
   re-saved test .SAX files from the CBM side (the old files have LN = seconds x 50).
 
 ## Stereo and 8 SIDs
-- 1 part: mono (optionally mirrored to both SIDs). 2 parts: .MUS left, .STR right.
+- 1 part: mono (optionally mirrored to both SIDs). 2 parts: .MUS left, .STR right. A song's `MX` section overrides
+  any part's placement; panning goes by the part's real number, not its position in the list.
 - 8 parts (C64U layout, confirmed by the official "Tuneful Eight" config): odd parts left, even parts right.
   On the C64U: part 1 $D400, 2 $D420, 3 $D480, 4 $D4A0, 5 $D500, 6 $D520, 7 $D580, 8 $D5A0 (UltiSID 1 at $D400
   panned left and UltiSID 2 at $D420 panned right, range split 1/4 on A7,A8). This app already pans odd/even.

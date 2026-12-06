@@ -106,4 +106,20 @@ class SaxParserTest {
             sec("PT", byteArrayOf(1) + minimalMus()) + sec("EN", ByteArray(0))
         assertTrue(SaxParser.parse(ok).isSuccess)
     }
+
+    @Test
+    fun mxSectionSetsPartMixWithOddLeftEvenRightDefault() {
+        val head = byteArrayOf(0x53, 0x41, 0x58, 1, 1, 6)
+        val pt = { n: Int -> sec("PT", byteArrayOf(n.toByte()) + minimalMus()) }
+        val withMx = head + sec("FL", byteArrayOf(0x02)) + sec("MX", byteArrayOf(3, 0)) +
+            pt(1) + pt(2) + pt(3) + sec("EN", ByteArray(0))
+        val song = SaxParser.parse(withMx).getOrThrow()
+        assertEquals(org.sidamp.player.format.PartMix.CENTER, song.mixFor(1))
+        assertEquals(org.sidamp.player.format.PartMix.RIGHT, song.mixFor(2)) // byte 0 = default
+        assertEquals(org.sidamp.player.format.PartMix.LEFT, song.mixFor(3))  // no byte = default
+        val noMx = head + pt(1) + pt(2) + sec("EN", ByteArray(0))
+        val plain = SaxParser.parse(noMx).getOrThrow()
+        assertEquals(org.sidamp.player.format.PartMix.LEFT, plain.mixFor(1))
+        assertEquals(org.sidamp.player.format.PartMix.RIGHT, plain.mixFor(2))
+    }
 }

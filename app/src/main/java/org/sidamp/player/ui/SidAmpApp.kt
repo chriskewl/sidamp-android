@@ -1113,6 +1113,11 @@ private fun LyricsAndInfoScreen(
                                 InfoPair("Duration", "${formatTime(details.saxSong.durationMs())} ($it LN ticks)")
                             }
                             details.saxSong.musicEndTicks?.let { InfoPair("ME Gapless End", "$it ticks") }
+                            if (details.saxSong.mixBytes != null) {
+                                val mixText = (1..8).filter { details.saxSong.parts.containsKey(it) }
+                                    .joinToString("  ") { "$it:" + details.saxSong.mixFor(it).name.take(1) }
+                                InfoPair("Mix (MX)", mixText)
+                            }
                             for ((code, value) in details.saxSong.tags) {
                                 InfoPair(SaxParser.TAG_LABELS[code] ?: code, value)
                             }

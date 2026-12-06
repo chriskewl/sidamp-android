@@ -4,6 +4,8 @@ enum class VideoClock(val hz: Int) { UNKNOWN(60), PAL(50), NTSC(60) }
 
 data class SaxPicture(val type: Int, val data: ByteArray)
 
+enum class PartMix { LEFT, RIGHT, CENTER }
+
 data class SaxSong(
     val formatVersion: Int,
     val minReaderVersion: Int,
@@ -16,8 +18,24 @@ data class SaxSong(
     val writer: String?,
     val parts: Map<Int, ByteArray>,
     val wdsBytes: ByteArray?,
-    val picture: SaxPicture?
+    val picture: SaxPicture?,
+    /** MX section: one byte per music part, in part order (0 default, 1 left, 2 right, 3 center). */
+    val mixBytes: ByteArray? = null
 ) {
+    /**
+     * Where a part (1-8) plays, per MX. A missing byte, 0, or an unknown value falls back to the
+     * default: odd parts left, even parts right.
+     */
+    fun mixFor(partNumber: Int): PartMix {
+        val b = mixBytes?.getOrNull(partNumber - 1)?.toInt()?.and(0xFF) ?: 0
+        return when (b) {
+            1 -> PartMix.LEFT
+            2 -> PartMix.RIGHT
+            3 -> PartMix.CENTER
+            else -> if (partNumber % 2 == 1) PartMix.LEFT else PartMix.RIGHT
+        }
+    }
+
     fun durationMs(fallbackHz: Int = 60): Long {
         val ticks = lengthTicks ?: return 0L
         val hz = when (videoClock) {
@@ -73,6 +91,7 @@ object SaxParser {
         val parts = sortedMapOf<Int, ByteArray>()
         var wds: ByteArray? = null
         var pic: SaxPicture? = null
+        var mix: ByteArray? = null
         val seenTypes = mutableSetOf<String>()
 
         while (pos + 4 <= bytes.size) {
@@ -117,6 +136,9 @@ object SaxParser {
                         parts[partNum] = slice.copyOfRange(1, slice.size)
                     }
                 }
+                type == "MX" -> if (seenTypes.add("MX")) {
+                    mix = slice
+                }
                 type == "WD" -> if (seenTypes.add("WD")) {
                     wds = slice
                 }
@@ -157,7 +179,8 @@ object SaxParser {
             writer = writer,
             parts = parts,
             wdsBytes = wds,
-            picture = pic
+            picture = pic,
+            mixBytes = mix
         )
     }
 
