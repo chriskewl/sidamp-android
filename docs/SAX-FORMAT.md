@@ -2,8 +2,6 @@
 
 Dec 3, 2026 · @Chris · Draft for sign-off
 
-> **Under review (2026-12-06):** the timing rule below ("50 a second on PAL") is wrong. Sidplayer runs on its own CIA timer and is called 60 times a second on both PAL and NTSC. Proposed fix, waiting on Chris's OK: a tick is one player call, seconds = ticks / 60 everywhere. Until it's decided, don't build on the 50/60 split.
-
 ## Overview
 
 A .SAX file is one Sidplayer song in one file: the .MUS, the .STR (stereo), up to six more parts for more SIDs (.SA3-.SA8), the .WDS (lyrics), the tags and the timing, packed in typed sections that any reader can skip. It is the same bytes on a disk image, an SD card or a PC, so a song can be copied, mailed or archived without losing its parts.
@@ -52,8 +50,8 @@ PT part 1 is the only required section; everything else is optional.
 
 | Type | Value | Notes |
 | --- | --- | --- |
-| FL | 1 byte of flags | Bits 0-2: number of music parts minus 1 (0 mono, 1 stereo, up to 7 for 8 parts). Bits 3-4: video, 00 unknown, 01 PAL, 10 NTSC (Studio writes the machine it ran on; the PC tool writes unknown). Bit 5: the file has lyrics (WD), so a player can tell from the first block. Bits 6-7: 0 |
-| PT | 1 byte part number, then that music file byte for byte (load address included) | Part 1 = .MUS (required; left SID, voices 1-3). Part 2 = .STR (right SID, voices 4-6). Parts 3-8 = .SA3-.SA8, one more SID each, for the C64U/Ultimate 64's up to 8 SIDs. One PT per part, in part order. A player plays the parts it has SIDs for and skips the rest |
+| FL | 1 byte of flags | Bits 0-2: number of music parts minus 1 (0 mono, 1 stereo, up to 7 for 8 parts). Bits 3-4: video, 00 unknown, 01 PAL, 10 NTSC, for information only, since timing is the same on both (Studio writes the machine it ran on; the PC tool writes unknown). Bit 5: the file has lyrics (WD), so a player can tell from the first block. Bits 6-7: 0 |
+| PT | 1 byte part number, then that music file byte for byte (load address included) | Part 1 = .MUS (required; left SID, voices 1-3). Part 2 = .STR (right SID, voices 4-6). Parts 3-8 = .SA3-.SA8, one more SID each, for the C64U/Ultimate 64's up to 8 SIDs. Default stereo placement: odd parts (1, 3, 5, 7) left, even parts (2, 4, 6, 8) right. One PT per part, in part order. A player plays the parts it has SIDs for and skips the rest |
 | WD | The .WDS file, byte for byte | Lyrics; extended words (graphics cells appended) are stored as they are |
 | LN | 3 bytes: song length in player ticks | Written by Studio, read by SIDAmp for the time bar (no SONGTIME file needed) |
 | ME | 3 bytes: music end in player ticks | Where the last note finishes; SIDAmp's GAPLESS ends the song here |
@@ -78,7 +76,7 @@ PT part 1 is the only required section; everything else is optional.
 | AN | Arranger (SIDranged by) | TPE4 |
 | SY | Synced by (who timed the lyrics) | TXXX "SYNCED BY" |
 
-A player tick is one call of the music player: one video frame, so 50 a second on PAL and 60 on NTSC; FL's video bits say which. Three bytes cover over 3 days of PAL time. A PC tool gets seconds by dividing by 50 or 60.
+A player tick is one call of the music player. Sidplayer runs the music on its own CIA timer, not on the video frame, so the player is called 60 times a second on both PAL and NTSC. Three bytes cover over 3 days of playing time. A PC tool gets seconds by dividing by 60. (Revised 2026-12-06: the first draft said 50 a second on PAL.)
 
 ## Compatibility and versioning
 
@@ -137,13 +135,13 @@ VAN HALEN.MUS (10,487 bytes, mono, no lyrics) packed with a title becomes a 10,5
 
 ## Decisions (signed off 2026-12-03)
 
-- **Timing:** LN and ME in player ticks, read with FL's video bits; a PC divides by 50 or 60.
+- **Timing:** LN and ME in player ticks (player calls), 60 a second on PAL and NTSC; a PC divides by 60. (Changed 2026-12-06.)
 - **Tag text:** plain ASCII in the set both a PC and a C64 can show; Studio converts to PETSCII, the PC tool keeps tags within the set.
 - **Tag length:** 64 bytes.
 - **Disk file type:** PRG, like .SID and .MUS files.
 - **Pictures on a stock machine:** lyrics or pictures, chosen in Config; the file always keeps PI.
 - **Studio's save:** classic files, .SAX, or both.
-- **Music parts:** 1-8 (.MUS, .STR, .SA3-.SA8), so the C64U port can add SIDs without a format change.
+- **Music parts:** 1-8 (.MUS, .STR, .SA3-.SA8), so the C64U port can add SIDs without a format change. Odd parts play left, even parts right. (Added 2026-12-06.)
 
 ---
 

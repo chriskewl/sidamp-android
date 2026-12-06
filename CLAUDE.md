@@ -18,8 +18,8 @@ Use American spelling everywhere, on-screen text included.
 ## Formats
 - **.MUS / .STR / .WDS** (Compute!'s Sidplayer, as collected in the CGSC): .MUS = SID 1 (voices 1-3), .STR =
   SID 2 (voices 4-6), .WDS = lyrics, advanced by the song's FLG commands.
-- **.SAX** (SIDAmp's one-file song): ask Chris for the spec doc ("SIDAmp .SAX File Format Spec", he can export it
-  as Markdown). Header `SAX`, format 1, minimum reader 1, header size 6; then sections of 2 letters + 2-byte
+- **.SAX** (SIDAmp's one-file song): ask Chris for the spec doc (`docs/SAX-FORMAT.md`; Chris exports updates from
+  "SIDAmp .SAX File Format Spec"). Header `SAX`, format 1, minimum reader 1, header size 6; then sections of 2 letters + 2-byte
   length + value, ending with `EN`. `PT` parts 1-8 = .MUS, .STR, .SA3-.SA8 (each byte for byte, load address
   included). `FL` bits 0-2 = parts - 1, bits 3-4 = video (01 PAL, 10 NTSC), bit 5 = has lyrics. `WD` = the
   .WDS. `PI` = picture: type 1 Koala (10,003 bytes), type 2 Doodle (9,218); 3-127 reserved; 128-255 reserved for
@@ -34,10 +34,10 @@ Use American spelling everywhere, on-screen text included.
 - Each part (each SID) has its **own** tempo (`TEM`, whole note = TEM ticks) and its **own** utility length
   (`UTL`), shared by that part's three voices - a UTL in one voice changes later utility-length notes in the
   other two voices of the same part. This app already does that (`SidplayerEngine.utl` per engine). Keep it.
-- **Open question - `LN` / `ME` units:** the spec says a tick is a video frame (50/s PAL); that's wrong, and the
-  C64 side is fixing it (proposal: a tick is one player call, seconds = ticks / 60, on PAL and NTSC). Today's
-  test files were made with LN = seconds x 50 and FL = PAL, so a player counting real ticks ends them about a
-  sixth early. Wait for Chris's decision; then both apps change together.
+- **`LN` / `ME` units (decided 2026-12-06, spec revised):** a tick is one player call; seconds = ticks / 60 on
+  PAL and NTSC alike. FL's video bits are information only and never change timing. ME is where the last note
+  ends: GAPLESS ends the song there. The app change is on branch `timing-60`; it merges together with the
+  re-saved test .SAX files from the CBM side (the old files have LN = seconds x 50).
 
 ## Stereo and 8 SIDs
 - 1 part: mono (optionally mirrored to both SIDs). 2 parts: .MUS left, .STR right.
