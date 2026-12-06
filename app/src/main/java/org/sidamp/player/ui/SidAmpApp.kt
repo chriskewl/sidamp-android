@@ -175,6 +175,8 @@ fun SidAmpApp(
     var selectedTab by rememberSaveable { mutableStateOf(NavTab.NOW_PLAYING) }
     // Shared by portrait and landscape, so rotating keeps the picture / title card choice.
     var preferKoalaArt by rememberSaveable { mutableStateOf(true) }
+    // Last landscape mode, kept across rotations.
+    var landscapeMode by rememberSaveable { mutableStateOf(LandscapeMode.PICTURE.name) }
     val isLandscape = LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
     var isPlaying by remember { mutableStateOf(false) }
@@ -209,16 +211,41 @@ fun SidAmpApp(
     // Grey out Lyrics tab when the current song has no lyrics UNLESS the user is already viewing the Lyrics section!
     val lyricsTabEnabled = (selectedTab == NavTab.LYRICS) || hasLyricsAvailable
 
-    // Landscape: now-playing information only (no top bar, no tabs).
+    // Landscape: full-screen player (no top bar, no tabs). Swipe = mode, tap = controls.
     if (isLandscape) {
-        LandscapeNowPlaying(
+        LandscapePlayer(
             track = currentTrack,
             details = activeDetails,
             positionMs = positionMs,
             durationMs = durationMs,
             isPlaying = isPlaying,
-            preferKoalaArt = preferKoalaArt,
-            onToggleArt = { preferKoalaArt = !preferKoalaArt }
+            shuffleOn = shuffleOn,
+            repeatMode = repeatMode,
+            liveLyricIndex = liveLyricIdx,
+            liveVoices = liveVoices,
+            lyricFontMode = config.lyricFontMode,
+            lyricColorMode = config.lyricColorMode,
+            lyricStyle = config.lyricStyle,
+            savedMode = landscapeMode,
+            onModeChange = { landscapeMode = it },
+            onPlayPause = {
+                controller?.let {
+                    if (it.playbackState == Player.STATE_IDLE) it.prepare()
+                    if (it.isPlaying) it.pause() else it.play()
+                }
+            },
+            onPrev = { controller?.seekToPrevious() },
+            onNext = { controller?.seekToNext() },
+            onToggleShuffle = { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
+            onCycleRepeat = {
+                controller?.let {
+                    it.repeatMode = when (it.repeatMode) {
+                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                        Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF
+                        else -> Player.REPEAT_MODE_ALL
+                    }
+                }
+            }
         )
         return
     }
@@ -402,14 +429,15 @@ fun C64PetsciiTitleCardBox(
     fallbackTitle: String,
     fallbackArtist: String,
     partCount: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bordered: Boolean = true
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.Black),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(if (bordered) 8.dp else 0.dp),
         modifier = modifier
             .fillMaxWidth()
-            .border(2.dp, C64LightBlue, RoundedCornerShape(8.dp))
+            .then(if (bordered) Modifier.border(2.dp, C64LightBlue, RoundedCornerShape(8.dp)) else Modifier)
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -850,94 +878,6 @@ private fun SpeedControlStrip(tempoStep: Int, tempoPercent: Int, onTempoStep: (I
     }
 }
 
-/**
- * Landscape view: only the now-playing information. The Koala/Doodle picture with title and
- * artist, or the song's own title card. Tapping the picture or card switches between the two
- * when the song has a picture. Playback is controlled from the notification, headset or car.
- */
-@Composable
-private fun LandscapeNowPlaying(
-    track: PlayableTrack?,
-    details: ActiveSongDetails?,
-    positionMs: Long,
-    durationMs: Long,
-    isPlaying: Boolean,
-    preferKoalaArt: Boolean,
-    onToggleArt: () -> Unit
-) {
-    // Full screen: hide the status and navigation bars while this view is up. A swipe from an
-    // edge shows them briefly; rotating back to portrait brings them back for good.
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val window = (view.context as? android.app.Activity)?.window
-        val insets = window?.let { WindowCompat.getInsetsController(it, view) }
-        insets?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        insets?.hide(WindowInsetsCompat.Type.systemBars())
-        onDispose { insets?.show(WindowInsetsCompat.Type.systemBars()) }
-    }
-    // Keep the screen awake while a song plays in this view; let it sleep when paused.
-    DisposableEffect(view, isPlaying) {
-        view.keepScreenOn = isPlaying
-        onDispose { view.keepScreenOn = false }
-    }
-
-    val title = details?.saxSong?.tags?.get("TI") ?: track?.title ?: "SIDAMP"
-    val artist = details?.saxSong?.tags?.get("AR") ?: track?.artist ?: ""
-    val hasArt = details?.pictureBitmap != null
-    val toggleMod = if (hasArt) Modifier.clickable { onToggleArt() } else Modifier
-    val timeText = "${formatTime(positionMs)} / ${formatTime(maxOf(durationMs, positionMs, 1000L))}"
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(C64Black)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        if (details == null) {
-            Text("READY.", fontFamily = C64MonoFontFamily, fontSize = 20.sp, color = C64LightBlue)
-        } else if (hasArt && preferKoalaArt) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize()) {
-                Image(
-                    bitmap = details.pictureBitmap!!.asImageBitmap(),
-                    contentDescription = "C64 Koala / Doodle Artwork",
-                    filterQuality = FilterQuality.None,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(2.dp, C64LightBlue, RoundedCornerShape(8.dp))
-                        .then(toggleMod)
-                )
-                Spacer(Modifier.width(28.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
-                        color = C64Yellow, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (artist.isNotBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(artist, fontSize = 22.sp, color = C64Cyan, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Text(timeText, fontFamily = C64MonoFontFamily, fontSize = 16.sp, color = C64LightGrey)
-                }
-            }
-        } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                C64PetsciiTitleCardBox(
-                    lines = details.musCredits,
-                    fallbackTitle = title,
-                    fallbackArtist = artist,
-                    partCount = details.saxSong.declaredParts,
-                    modifier = Modifier.fillMaxWidth(0.8f).then(toggleMod)
-                )
-                Spacer(Modifier.height(16.dp))
-                Text(timeText, fontFamily = C64MonoFontFamily, fontSize = 16.sp, color = C64LightGrey)
-            }
-        }
-    }
-}
-
 @Composable
 private fun C64VoiceKeyboardView(voices: List<VoiceTelemetry>) {
     val voiceColors = listOf(
@@ -1148,7 +1088,7 @@ private fun LyricsAndInfoScreen(
 }
 
 @Composable
-private fun LyricRow(
+internal fun LyricRow(
     line: WdsLyricLine,
     isCurrent: Boolean,
     isPast: Boolean,
@@ -1574,7 +1514,7 @@ private fun CreditEntry(
     }
 }
 
-private fun formatTime(ms: Long): String {
+internal fun formatTime(ms: Long): String {
     val totalSec = (ms / 1000L).coerceAtLeast(0L)
     val m = totalSec / 60L
     val s = totalSec % 60L
