@@ -27,6 +27,8 @@ Use American spelling everywhere, on-screen text included.
   in the spec yet). `MX` = one byte per part (0 default, 1 left, 2 right, 3 center; the app honors it).
   Tags (TI AR AL YR RD GN BP CO LY AN SY TK) are ASCII, up to 64 bytes. Skip unknown sections;
   refuse an unknown section whose first letter has bit 7 set; never drop unknown sections when rewriting.
+- **Library, disk images and .SID:** follow `docs/LIBRARY-AND-SID.md` (shared with SIDAmp Desktop: folders,
+  disk images and multi-tune .SIDs are albums; disk images are read in place, never ripped; .SID endings).
 - Commodore file names are at most 16 characters; warn when saving a longer .SAX name (a C64 drive won't see it).
 
 ## Timing rules (Sidplayer, as the C64 plays it)
