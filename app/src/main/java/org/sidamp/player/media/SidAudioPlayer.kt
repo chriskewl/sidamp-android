@@ -21,6 +21,7 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,6 +30,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.sidamp.player.engine.MultiSidMixer
+
+/** How long a new loop or song load waits for a stopping loop to finish its last write. */
+private const val STOP_WAIT_MS = 500L
 
 /**
  * Custom Jetpack Media3 SimpleBasePlayer backed by MultiSidMixer + Hardware-Native PCM AudioTrack.
@@ -70,6 +74,10 @@ class SidAudioPlayer(
     private var renderJob: Job? = null
     private var loadJob: Job? = null
     @Volatile private var currentDurationMs: Long = 180_000L
+    /** The AudioTrack the render loop is writing to, so a stop can silence it at once. */
+    @Volatile private var activeAudioTrack: AudioTrack? = null
+    /** A render loop that has been told to stop but may still be finishing its last write. */
+    private var stoppingJob: Job? = null
 
     private val audioAttributes: AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -375,6 +383,8 @@ class SidAudioPlayer(
         loadJob = scope.launch {
             runCatching {
                 val details = repository.loadFullDetails(track)
+                // Never load the new song into the mixer while the old loop may still render from it.
+                waitForStoppedLoop()
                 mixer.loadSong(details.saxSong, repository.config.value)
                 if (startPosMs > 0L) mixer.seekToMs(startPosMs)
                 currentDurationMs = mixer.durationMs()
@@ -404,7 +414,10 @@ class SidAudioPlayer(
 
     private fun startAudioLoop() {
         if (renderJob?.isActive == true) return
+        val previous = stoppingJob
         renderJob = scope.launch(Dispatchers.Default) {
+            // Only one AudioTrack at a time: let a stopping loop finish before opening a new one.
+            previous?.let { withTimeoutOrNull(STOP_WAIT_MS) { it.join() } }
             runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
 
             val framesPerBlock = 960 // Exact 20ms block at 48kHz
@@ -430,6 +443,7 @@ class SidAudioPlayer(
             val pcmBuffer = ShortArray(framesPerBlock * 2)
             var uiCounter = 0
 
+            activeAudioTrack = audioTrack
             try {
                 audioTrack.play()
                 while (isActive && playWhenReadyFlag) {
@@ -449,6 +463,7 @@ class SidAudioPlayer(
                     }
                 }
             } finally {
+                if (activeAudioTrack === audioTrack) activeAudioTrack = null
                 runCatching {
                     audioTrack.pause()
                     audioTrack.flush()
@@ -458,9 +473,26 @@ class SidAudioPlayer(
         }
     }
 
+    /**
+     * Stops playback output immediately: the loop is cancelled and its AudioTrack is paused and
+     * flushed right away, so no buffered audio of the old song is heard (the "blip" when
+     * switching songs). The loop itself finishes in the background; see [waitForStoppedLoop].
+     */
     private fun stopAudioLoop() {
-        renderJob?.cancel()
+        val job = renderJob ?: return
         renderJob = null
+        job.cancel()
+        activeAudioTrack?.let { track ->
+            runCatching {
+                track.pause()
+                track.flush()
+            }
+        }
+        stoppingJob = job
+    }
+
+    private suspend fun waitForStoppedLoop() {
+        stoppingJob?.let { withTimeoutOrNull(STOP_WAIT_MS) { it.join() } }
     }
 
     private fun onTrackNaturallyCompleted() {
