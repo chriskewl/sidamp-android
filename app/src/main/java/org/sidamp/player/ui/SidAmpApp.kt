@@ -387,9 +387,10 @@ fun C64PetsciiTitleCardBox(
                 .padding(horizontal = 8.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
+            val boxWidth = maxWidth
             val density = LocalDensity.current
             // Fit 40 exact C64 8x8 character cells cleanly across the available width
-            val cellSp = with(density) { (maxWidth / 40.5f).toSp() }
+            val cellSp = with(density) { (boxWidth / 40.5f).toSp() }
             val tightStyle = TextStyle(
                 fontFamily = C64MonoFontFamily,
                 fontSize = cellSp,
@@ -901,8 +902,9 @@ private fun LyricsAndInfoScreen(
                 }
                 else -> {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val boxWidth = maxWidth
                         val density = LocalDensity.current
-                        val c64CellSp = with(density) { (maxWidth / 41.5f).toSp() }
+                        val c64CellSp = with(density) { (boxWidth / 41.5f).toSp() }
 
                         Column(Modifier.fillMaxSize()) {
                             if (wds.title.isNotBlank()) {
@@ -1349,7 +1351,7 @@ private fun ConfigAndAboutScreen(
 
                 HorizontalDivider(color = C64Card)
                 Text("GREETZ", fontFamily = C64MonoFontFamily, fontSize = 12.sp, color = C64Yellow)
-                CreditEntry("MR. MEESEEKS", 14, "Android & C64 Co-Dev, Engine, Mockups & Testing ("Caaan do!")")
+                CreditEntry("MR. MEESEEKS", 14, "Android & C64 Co-Dev, Engine, Mockups & Testing (\"Caaan do!\")")
                 CreditEntry("CRAIG CHAMBERLAIN & COMPUTE!", 3, "The original Sidplayer and the .MUS, .STR and .WDS formats")
                 CreditEntry("MARK DICKINSON", 13, "Creator of the Stereo Sidplayer, the inspiration for SIDAmp")
                 CreditEntry("VANESSA EZEKOWITZ", 10, "Stereo Sidplayer decompilation")

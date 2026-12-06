@@ -58,7 +58,7 @@ class SidAudioPlayer(
     private var playlistItems: MutableList<MediaItem> = mutableListOf()
     private var currentIndex: Int = 0
     private var playWhenReadyFlag: Boolean = false
-    private var playWhenReadyReason: Int = PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
+    private var playWhenReadyReason: Int = Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
     private var resumeOnFocusGain: Boolean = false
     private var hasAudioFocus: Boolean = false
     private var noisyReceiverRegistered: Boolean = false
@@ -84,7 +84,7 @@ class SidAudioPlayer(
                 if (resumeOnFocusGain) {
                     resumeOnFocusGain = false
                     playWhenReadyFlag = true
-                    playWhenReadyReason = PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
+                    playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
                     startAudioLoop()
                     invalidateState()
                 }
@@ -96,7 +96,7 @@ class SidAudioPlayer(
                 mixer.duckGain = 1.0f
                 if (playWhenReadyFlag) {
                     playWhenReadyFlag = false
-                    playWhenReadyReason = PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
+                    playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
                     stopAudioLoop()
                     invalidateState()
                 }
@@ -108,7 +108,7 @@ class SidAudioPlayer(
                 if (playWhenReadyFlag) {
                     resumeOnFocusGain = true
                     playWhenReadyFlag = false
-                    playWhenReadyReason = PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
+                    playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
                     stopAudioLoop()
                     invalidateState()
                 }
@@ -132,7 +132,7 @@ class SidAudioPlayer(
             if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && playWhenReadyFlag) {
                 resumeOnFocusGain = false
                 playWhenReadyFlag = false
-                playWhenReadyReason = PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
+                playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
                 abandonFocus()
                 stopAudioLoop()
                 invalidateState()
@@ -259,7 +259,7 @@ class SidAudioPlayer(
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         resumeOnFocusGain = false
-        playWhenReadyReason = PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
+        playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
         if (playWhenReady) {
             if (!requestFocus()) {
                 playWhenReadyFlag = false
