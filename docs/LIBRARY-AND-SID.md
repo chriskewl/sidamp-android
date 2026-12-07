@@ -99,8 +99,15 @@ The same rule for loose files and files on disk images, in both editions:
      (`******HERE COMES THE SUN******` becomes `HERE COMES THE SUN`);
    - **artist** = a line starting `BY`, `RECORDED BY` or `MUSIC BY`, without those words;
    - `SID BY ...`, `6 VOICE BY ...` and similar name the **arranger** (AN), not the artist;
+   - a title broken over two lines is joined while the lines keep spelling the file name
+     (`THE WAY HE` / `MAKES ME FEEL` for `The_Way_He_makes_me_Feel.mus`);
+   - if the first line doesn't match the file name and the file name is written as words (`Wedding_Rain`,
+     lowercase or spaces), the file name is the title and that line is the artist (cards drawn in big
+     PETSCII letters have no title text);
+   - without a BY line, the artist is the first line left after the title;
+   - graphics characters split the text, so big letters and frames never become stray letters;
    - capitals stay as written (it is C64 text).
-3. **Last resort:** the file name; the artist is the folder or disk name.
+3. **Last resort:** the file name (underscores become spaces); the artist is the folder or disk name.
 
 Title cards are read when songs are added, not only when played, so the Library shows real titles (and the
 length is measured at the same time, replacing today's 3:00 placeholder for .MUS).

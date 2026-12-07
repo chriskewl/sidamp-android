@@ -23,6 +23,7 @@ import org.sidamp.player.format.ParsedWds
 import org.sidamp.player.format.PetsciiDecoder
 import org.sidamp.player.format.SaxParser
 import org.sidamp.player.format.SaxSong
+import org.sidamp.player.format.SongTitleReader
 import org.sidamp.player.format.VideoClock
 import org.sidamp.player.format.WdsLyricLine
 import org.sidamp.player.settings.PlayerPreferences
@@ -81,6 +82,9 @@ sealed class TrackSource {
     /** A song inside a disk image; reloaded by reading the image again. */
     data class DiskEntry(val imageUri: String, val imageName: String) : TrackSource()
 }
+
+/** A .MUS is at most a few KB (the C64 song buffer is 12K for .MUS + .STR); read up to this much for its title card. */
+private const val MUS_READ_LIMIT = 64 * 1024
 
 data class ActiveSongDetails(
     val trackId: String,
@@ -295,11 +299,11 @@ class SongRepository(val appContext: Context) {
                 listOf(track)
             }
             lower.endsWith(".mus") -> {
-                val credits = PetsciiDecoder.decodeMusCredits(bytes)
+                val (musTitle, musArtist) = musTitleAndArtist(bytes, name.substringBeforeLast('.'), "Compute!'s Sidplayer")
                 val track = PlayableTrack(
                     id = uri.toString(),
-                    title = credits.firstOrNull()?.plainText?.trim()?.ifBlank { null } ?: name.substringBeforeLast('.'),
-                    artist = credits.getOrNull(1)?.plainText?.trim() ?: "Compute!'s Sidplayer",
+                    title = musTitle,
+                    artist = musArtist,
                     album = "Imported .MUS",
                     folderLabel = "Imported Songs",
                     declaredParts = 1,
@@ -395,11 +399,15 @@ class SongRepository(val appContext: Context) {
                     }.toMap()
                     val partCount = if (extraParts.isNotEmpty()) extraParts.keys.max() else if (strDoc != null) 2 else 1
 
+                    val (musTitle, musArtist) = musTitleAndArtist(
+                        readHeadBytes(child.uri, MUS_READ_LIMIT), name.substringBeforeLast('.'),
+                        folderLabel.substringAfterLast('/')
+                    )
                     out.add(
                         PlayableTrack(
                             id = child.uri.toString(),
-                            title = name.substringBeforeLast('.'),
-                            artist = folderLabel,
+                            title = musTitle,
+                            artist = musArtist,
                             album = folderLabel,
                             folderLabel = folderLabel,
                             declaredParts = partCount,
@@ -484,14 +492,13 @@ class SongRepository(val appContext: Context) {
                     val extras = (3..8).mapNotNull { n ->
                         byUpperPath["$stem.SA$n"]?.let { n to it.data }
                     }.toMap()
-                    val credits = PetsciiDecoder.decodeMusCredits(entry.data)
+                    val (musTitle, musArtist) = musTitleAndArtist(entry.data, entry.name.substringBeforeLast('.'), diskName)
                     val partCount = if (extras.isNotEmpty()) extras.keys.max() else if (strEntry != null) 2 else 1
                     results.add(
                         PlayableTrack(
                             id = "$baseId#${entry.path}",
-                            title = credits.firstOrNull()?.plainText?.trim()?.ifBlank { null }
-                                ?: entry.name.substringBeforeLast('.'),
-                            artist = credits.getOrNull(1)?.plainText?.trim()?.ifBlank { null } ?: diskName,
+                            title = musTitle,
+                            artist = musArtist,
                             album = diskName,
                             folderLabel = diskName,
                             declaredParts = partCount,
@@ -604,6 +611,21 @@ class SongRepository(val appContext: Context) {
 
     fun findTrack(mediaId: String): PlayableTrack? =
         _tracks.value.firstOrNull { it.id == mediaId }
+
+    /**
+     * Title and artist of a .MUS without tags: its title card (SongTitleReader), else the file name and
+     * [fallbackArtist] (the folder or disk name).
+     */
+    private fun musTitleAndArtist(musBytes: ByteArray?, stem: String, fallbackArtist: String): Pair<String, String> {
+        val card = musBytes?.let { bytes ->
+            runCatching {
+                SongTitleReader.read(PetsciiDecoder.decodeMusCredits(bytes).map { it.c64FullLine }, stem)
+            }.getOrNull()
+        }
+        val title = card?.title?.ifBlank { null } ?: SongTitleReader.prettyFileName(stem)
+        val artist = card?.artist?.ifBlank { null } ?: fallbackArtist
+        return title to artist
+    }
 
     private fun readHeadBytes(uri: Uri, maxBytes: Int): ByteArray? = runCatching {
         appContext.contentResolver.openInputStream(uri)?.use { stream ->
