@@ -11,7 +11,10 @@ object IndexCsv {
     const val FILE_NAME = "index.csv"
 
     /** The .SAX tags a row can fill in. */
-    val TAG_COLUMNS = listOf("TI", "AR", "AL", "YR", "GN", "BP", "CO", "LY", "AN", "SY", "TK")
+    val TAG_COLUMNS = listOf("TI", "AR", "AL", "YR", "RD", "GN", "BP", "CO", "LY", "AN", "SY", "TK")
+
+    /** MATCH values whose tags are good; the others (review, none, pending) keep only TI. */
+    val GOOD_MATCHES = setOf("auto", "manual", "original")
 
     /** What a row says about one loose .MUS song. Blank tags are left out, so the song's own text still fills them. */
     data class Song(
@@ -23,7 +26,9 @@ object IndexCsv {
         /** Where the square album art comes from (`CROP`: 0 middle, 1 left, 2 right); blank = middle. */
         val crop: Int,
         /** MD5 of the .MUS when the row was written (`MUS_MD5`), to notice a row that no longer fits. */
-        val musMd5: String?
+        val musMd5: String?,
+        /** The song's files in part order, then the .WDS (`PART_FILES`), as named in the folder. */
+        val partFiles: List<String> = emptyList()
     )
 
     /** Rows of loose .MUS songs, keyed by the lower-case file name without extension (`FILE`). */
@@ -39,14 +44,20 @@ object IndexCsv {
             val file = r.getOrNull(fileCol)?.trim().orEmpty()
             if (file.isEmpty()) continue
             if (cell("SOURCE").equals("SAX", ignoreCase = true)) continue
-            val tags = TAG_COLUMNS.mapNotNull { t -> cell(t).takeIf { it.isNotEmpty() }?.let { t to it.take(64) } }.toMap()
+            // A match still to review (or none found) may have thin tags: keep its title (always set) and let
+            // the song's own title card fill in the rest.
+            val match = cell("MATCH").lowercase()
+            val trusted = match.isEmpty() || match in GOOD_MATCHES
+            val tags = TAG_COLUMNS.filter { trusted || it == "TI" }
+                .mapNotNull { t -> cell(t).takeIf { it.isNotEmpty() }?.let { t to it.take(64) } }.toMap()
             out[file.lowercase()] = Song(
                 tags = tags,
                 lengthTicks = cell("LN").toIntOrNull()?.takeIf { it > 0 },
                 musicEndTicks = cell("ME").toIntOrNull()?.takeIf { it > 0 },
                 pictureFile = cell("PIC").takeIf { it.isNotEmpty() && !it.startsWith("(") },
                 crop = cell("CROP").toIntOrNull()?.takeIf { it in 0..2 } ?: 0,
-                musMd5 = cell("MUS_MD5").lowercase().takeIf { it.length == 32 }
+                musMd5 = cell("MUS_MD5").lowercase().takeIf { it.length == 32 },
+                partFiles = cell("PART_FILES").split(';').map { it.trim() }.filter { it.isNotEmpty() }
             )
         }
         return out

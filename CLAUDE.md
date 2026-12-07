@@ -66,7 +66,10 @@ Use American spelling everywhere, on-screen text included.
   .SAX's own tags rule). Filled tags (TI AR AL YR GN BP CO LY AN SY TK) win over the title card; blank ones fall back.
   `LN`/`ME` set the length and gapless end; `PIC` names the picture (.PIC/.PGG/.PJJ, trimmed/unpacked by
   `C64PicFile`) and `CROP` its square (0 middle, 1 left, 2 right; blank = middle; added to cgsc-indexer 2026-12-07).
-  A row whose `MUS_MD5` no longer matches the .MUS is ignored. Code: `format/IndexCsv.kt`.
+  A row whose `MUS_MD5` no longer matches the .MUS is ignored. `PART_FILES` (part order, then .wds) picks the
+  song's files. `MATCH` auto/manual/original = all tags trusted; review/none/pending = only TI, the rest from the
+  title card. `folders.csv` is not used: the app scans whole folder trees once and caches them in the library
+  index, so it reads each index.csv during that scan. Code: `format/IndexCsv.kt`.
 
 ## Library index
 - `library-index.json` (app files dir) lists every song found with its `TrackSource` (SAX file, MUS set, disk entry),

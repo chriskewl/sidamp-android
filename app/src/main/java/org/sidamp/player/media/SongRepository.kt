@@ -454,10 +454,13 @@ class SongRepository(val appContext: Context) {
                     )
                 }
                 lower.endsWith(".mus") -> {
-                    val strDoc = byLowerName["$baseLower.str"]
-                    val wdsDoc = byLowerName["$baseLower.wds"]
+                    // index.csv's PART_FILES says which files make up the song; else go by the name.
+                    val listed = csvRows[baseLower]?.partFiles.orEmpty().map { it.lowercase() }
+                    fun listedPart(ext: String) = listed.firstOrNull { it.endsWith(ext) }?.let { byLowerName[it] }
+                    val strDoc = listedPart(".str") ?: byLowerName["$baseLower.str"]
+                    val wdsDoc = listedPart(".wds") ?: byLowerName["$baseLower.wds"]
                     val extraParts = (3..8).mapNotNull { n ->
-                        byLowerName["$baseLower.sa$n"]?.let { n to it }
+                        (listedPart(".sa$n") ?: byLowerName["$baseLower.sa$n"])?.let { n to it }
                     }.toMap()
                     val partCount = if (extraParts.isNotEmpty()) extraParts.keys.max() else if (strDoc != null) 2 else 1
 

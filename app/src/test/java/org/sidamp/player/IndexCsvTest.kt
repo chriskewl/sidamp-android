@@ -29,6 +29,16 @@ class IndexCsvTest {
         assertNull(s.musMd5)
     }
 
+    @Test fun reviewRowsKeepOnlyTheTitleAndPartFilesAreRead() {
+        val text = "FILE,SOURCE,PART_FILES,MATCH,TI,AR,AL\r\n" +
+            "Song,MUS,Song.mus;Song.str;Song.wds,review,Some Title,Maybe Artist,Maybe Album\r\n" +
+            "Good,MUS,Good.mus,manual,Good Title,Real Artist,Real Album\r\n"
+        val rows = IndexCsv.parse(text.toByteArray())
+        assertEquals(mapOf("TI" to "Some Title"), rows.getValue("song").tags)
+        assertEquals(listOf("Song.mus", "Song.str", "Song.wds"), rows.getValue("song").partFiles)
+        assertEquals("Real Artist", rows.getValue("good").tags["AR"])
+    }
+
     @Test fun blankCellsLeaveTagsOut() {
         val s = IndexCsv.parse(csv.toByteArray()).getValue("batman")
         assertTrue(s.tags.isEmpty())
