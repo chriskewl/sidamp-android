@@ -74,6 +74,12 @@ enum class LyricStyle(val label: String) {
     REVERSE("Reverse Bar (C64 RVS Style)")
 }
 
+/** How song titles and artists written in capitals are shown (display only; files are never changed). */
+enum class SongNameStyle(val label: String) {
+    TITLE_CASE("Title Case"),
+    AS_WRITTEN("As written")
+}
+
 data class SidAmpConfig(
     val sidModel: SidModel = SidModel.MOS_8580,
     val clockPreference: ClockPreference = ClockPreference.AUTO_NTSC,
@@ -83,6 +89,7 @@ data class SidAmpConfig(
     val lyricFontMode: LyricFontMode = LyricFontMode.C64,
     val lyricColorMode: LyricColorMode = LyricColorMode.MONOCHROME_WHITE,
     val lyricStyle: LyricStyle = LyricStyle.HIGHLIGHT,
+    val songNameStyle: SongNameStyle = SongNameStyle.TITLE_CASE,
     val favorites: Set<String> = emptySet(),
     val savedTreeUris: Set<String> = emptySet()
 )
@@ -98,6 +105,7 @@ class PlayerPreferences(private val context: Context) {
         private val KEY_LYRIC_FONT = stringPreferencesKey("lyric_font_mode")
         private val KEY_LYRIC_COLOR = stringPreferencesKey("lyric_color_mode")
         private val KEY_LYRIC_STYLE = stringPreferencesKey("lyric_style")
+        private val KEY_SONG_NAMES = stringPreferencesKey("song_name_style")
         private val KEY_FAVORITES = stringSetPreferencesKey("favorites")
         private val KEY_SAVED_TREES = stringSetPreferencesKey("saved_trees")
         private val KEY_SAVED_FILES = stringSetPreferencesKey("saved_files")
@@ -180,6 +188,9 @@ class PlayerPreferences(private val context: Context) {
             lyricStyle = runCatching {
                 LyricStyle.valueOf(prefs[KEY_LYRIC_STYLE] ?: LyricStyle.HIGHLIGHT.name)
             }.getOrDefault(LyricStyle.HIGHLIGHT),
+            songNameStyle = runCatching {
+                SongNameStyle.valueOf(prefs[KEY_SONG_NAMES] ?: SongNameStyle.TITLE_CASE.name)
+            }.getOrDefault(SongNameStyle.TITLE_CASE),
             favorites = prefs[KEY_FAVORITES] ?: emptySet(),
             savedTreeUris = prefs[KEY_SAVED_TREES] ?: emptySet()
         )
@@ -215,6 +226,10 @@ class PlayerPreferences(private val context: Context) {
 
     suspend fun setLyricStyle(style: LyricStyle) {
         context.sidAmpDataStore.edit { it[KEY_LYRIC_STYLE] = style.name }
+    }
+
+    suspend fun setSongNameStyle(style: SongNameStyle) {
+        context.sidAmpDataStore.edit { it[KEY_SONG_NAMES] = style.name }
     }
 
     suspend fun toggleFavorite(mediaId: String) {

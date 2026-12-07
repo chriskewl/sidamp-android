@@ -159,23 +159,7 @@ class SongRepository(val appContext: Context) {
             }
 
             // 2) Refresh quietly: rescan saved folders and files, add new songs, drop removed ones.
-            //    A folder or file that can't be read right now keeps its songs from the index.
-            val fresh = mutableListOf<PlayableTrack>()
-            for (uriStr in firstConfig.savedTreeUris) {
-                scannedTrees.add(uriStr)
-                runCatching { collectTree(Uri.parse(uriStr)) }
-                    .onSuccess { fresh += it }
-                    .onFailure { fresh += cached.filter { t -> t.id.startsWith(uriStr) } }
-            }
-            for (uriStr in preferences.readSavedFileUris()) {
-                runCatching { collectSingle(Uri.parse(uriStr)) }
-                    .onSuccess { fresh += it }
-                    .onFailure { fresh += cached.filter { t -> t.id == uriStr || t.id.startsWith("$uriStr#") } }
-            }
-            val demoIds = demos.map { it.id }.toSet()
-            setLibrary(demos + fresh.filter { it.id !in demoIds }.distinctBy { it.id })
-            _libraryReady.value = true
-            saveLibraryIndex()
+            rescanLibrary(demos, cached, firstConfig.savedTreeUris)
 
             preferences.configFlow.collect { cfg ->
                 _config.value = cfg
@@ -184,6 +168,51 @@ class SongRepository(val appContext: Context) {
                 }
             }
         }
+    }
+
+    /**
+     * Rescans the saved folders and files, adds new songs and drops removed ones. A folder or file that
+     * can't be read right now keeps its songs from [cached] (the library index).
+     */
+    suspend fun rescanLibrary(
+        demos: List<PlayableTrack> = _tracks.value.filter { it.source is TrackSource.Demo },
+        cached: List<PlayableTrack> = _tracks.value.filter { it.source != null && it.source !is TrackSource.Demo },
+        treeUris: Set<String> = _config.value.savedTreeUris
+    ) = withContext(Dispatchers.IO) {
+        val fresh = mutableListOf<PlayableTrack>()
+        for (uriStr in treeUris) {
+            scannedTrees.add(uriStr)
+            runCatching { collectTree(Uri.parse(uriStr)) }
+                .onSuccess { fresh += it }
+                .onFailure { fresh += cached.filter { t -> t.id.startsWith(uriStr) } }
+        }
+        for (uriStr in preferences.readSavedFileUris()) {
+            runCatching { collectSingle(Uri.parse(uriStr)) }
+                .onSuccess { fresh += it }
+                .onFailure { fresh += cached.filter { t -> t.id == uriStr || t.id.startsWith("$uriStr#") } }
+        }
+        val demoIds = demos.map { it.id }.toSet()
+        setLibrary(demos + fresh.filter { it.id !in demoIds }.distinctBy { it.id })
+        _libraryReady.value = true
+        saveLibraryIndex()
+    }
+
+    private val thumbCache = object : LinkedHashMap<String, Bitmap>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 400
+    }
+
+    /**
+     * A small square cover for lists (144 x 144): the song's picture (crop-byte square) for .SAX files that
+     * have one, otherwise the generated C64-style cover. Cached in memory.
+     */
+    suspend fun thumbnailFor(track: PlayableTrack): Bitmap = withContext(Dispatchers.IO) {
+        synchronized(thumbCache) { thumbCache[track.id] }?.let { return@withContext it }
+        val pic = if (track.isSax) runCatching { bestPicture(track.loader()) }.getOrNull() else null
+        val full = pic?.let { C64ArtRenderer.squareArt(it) }
+            ?: C64ArtRenderer.renderFallbackTitleCard(appContext, track.title, track.artist, track.declaredParts, emptyList())
+        val small = Bitmap.createScaledBitmap(full, 144, 144, false)
+        synchronized(thumbCache) { thumbCache[track.id] = small }
+        small
     }
 
     fun updateLiveTelemetry(lyricIdx: Int, voices: List<VoiceTelemetry>) {

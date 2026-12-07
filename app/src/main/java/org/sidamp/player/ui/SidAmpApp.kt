@@ -2,6 +2,10 @@ package org.sidamp.player.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -135,15 +139,8 @@ import org.sidamp.player.settings.LyricStyle
 import org.sidamp.player.settings.SidAmpConfig
 import org.sidamp.player.settings.SidModel
 
-private enum class NavTab(val label: String) {
-    PLAYLIST("Playlist"),
-    NOW_PLAYING("Playing"),
-    LYRICS("Lyrics"),
-    SETTINGS("Config")
-}
-
 // Authentic rotating Easter-egg quips from C64 SIDAmp build_help.py BLURBS
-private val C64_ABOUT_QUIPS = listOf(
+internal val C64_ABOUT_QUIPS = listOf(
     "TWO SIDS ARE BETTER THAN ONE." to 7,
     "STEREO SINCE 1982, MORE OR LESS." to 14,
     "NO SIDS WERE HARMED IN THE MAKING." to 13,
@@ -156,7 +153,6 @@ private val C64_ABOUT_QUIPS = listOf(
     "NOBODY — CALLS ME — CHICKEN!" to 8
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SidAmpApp(
     repository: SongRepository,
@@ -174,9 +170,11 @@ fun SidAmpApp(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    var selectedTab by rememberSaveable { mutableStateOf(NavTab.NOW_PLAYING) }
-    // Shared by portrait and landscape, so rotating keeps the picture / title card choice.
-    var preferKoalaArt by rememberSaveable { mutableStateOf(true) }
+    // Portrait: the Library is home; Now Playing opens over it; Settings and About are pages of their own.
+    var page by rememberSaveable { mutableStateOf("library") }
+    var playerOpen by rememberSaveable { mutableStateOf(false) }
+    var artView by rememberSaveable { mutableStateOf(ArtView.PICTURE) }
+    var sheetTab by remember { mutableStateOf<SheetTab?>(null) }
     // Last landscape mode, kept across rotations.
     var landscapeMode by rememberSaveable { mutableStateOf(LandscapeMode.PICTURE.name) }
     val isLandscape = LocalConfiguration.current.orientation ==
@@ -203,21 +201,43 @@ fun SidAmpApp(
     }
 
     val currentTrack = tracks.firstOrNull { it.id == currentMediaId } ?: tracks.firstOrNull()
-    val hasLyricsAvailable = remember(activeDetails, currentTrack) {
-        if (activeDetails != null && (currentTrack == null || activeDetails?.trackId == currentTrack.id)) {
-            activeDetails?.parsedWds?.hasDisplayableLyrics == true
-        } else {
-            currentTrack?.hasLyrics == true
-        }
-    }
-    // Grey out Lyrics tab when the current song has no lyrics UNLESS the user is already viewing the Lyrics section!
-    val lyricsTabEnabled = (selectedTab == NavTab.LYRICS) || hasLyricsAvailable
 
     // Startup: saved folders, disk images and files are reloading; the last song comes back after.
     if (!libraryReady) {
         LoadingLibraryScreen(songsFound = tracks.size)
         return
     }
+
+    val onPlayPause: () -> Unit = {
+        controller?.let {
+            if (it.playbackState == Player.STATE_IDLE) it.prepare()
+            if (it.isPlaying) it.pause() else it.play()
+        }
+    }
+    val onPrev: () -> Unit = { controller?.seekToPrevious() }
+    val onNext: () -> Unit = { controller?.seekToNext() }
+    val onToggleShuffle: () -> Unit = { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
+    val onCycleRepeat: () -> Unit = {
+        controller?.let {
+            it.repeatMode = when (it.repeatMode) {
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF
+                else -> Player.REPEAT_MODE_ALL
+            }
+        }
+    }
+    // The queue is the whole library (it follows the library); start at the song that was tapped.
+    fun playTrack(track: PlayableTrack, shuffle: Boolean = false) {
+        val c = controller ?: return
+        val pkg = context.packageName
+        val queue = tracks.map { it.toMediaItem(packageName = pkg, isFavorite = it.id in config.favorites) }
+        val index = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+        c.shuffleModeEnabled = shuffle
+        c.setMediaItems(queue, index, 0L)
+        c.prepare()
+        c.play()
+    }
+    val toggleFavorite: (String) -> Unit = { id -> scope.launch { repository.preferences.toggleFavorite(id) } }
 
     // Landscape: full-screen player (no top bar, no tabs). Swipe = mode, tap = controls.
     if (isLandscape) {
@@ -236,194 +256,120 @@ fun SidAmpApp(
             lyricStyle = config.lyricStyle,
             savedMode = landscapeMode,
             onModeChange = { landscapeMode = it },
-            onPlayPause = {
-                controller?.let {
-                    if (it.playbackState == Player.STATE_IDLE) it.prepare()
-                    if (it.isPlaying) it.pause() else it.play()
-                }
-            },
-            onPrev = { controller?.seekToPrevious() },
-            onNext = { controller?.seekToNext() },
-            onToggleShuffle = { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
-            onCycleRepeat = {
-                controller?.let {
-                    it.repeatMode = when (it.repeatMode) {
-                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                        Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF
-                        else -> Player.REPEAT_MODE_ALL
-                    }
-                }
-            }
+            onPlayPause = onPlayPause,
+            onPrev = onPrev,
+            onNext = onNext,
+            onToggleShuffle = onToggleShuffle,
+            onCycleRepeat = onCycleRepeat
         )
         return
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = C64Black),
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SidAmpBoltIcon(size = 28.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            buildAnnotatedString {
-                                withStyle(SpanStyle(color = Color.White)) { append("SID") }
-                                withStyle(SpanStyle(color = C64Yellow)) { append("AMP") }
-                            },
-                            fontFamily = C64MonoFontFamily,
-                            fontSize = 18.sp
+    BackHandler(enabled = playerOpen || page != "library") {
+        when {
+            playerOpen -> playerOpen = false
+            page == "about" -> page = "settings"
+            else -> page = "library"
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(ModernBg)) {
+        when (page) {
+            "settings" -> ModernSettingsScreen(
+                config = config,
+                onBack = { page = "library" },
+                onOpenAbout = { page = "about" },
+                onAddFolder = onPickFolder,
+                onRescan = { scope.launch { repository.rescanLibrary() } },
+                onSidModel = { scope.launch { repository.preferences.setSidModel(it) } },
+                onClock = { scope.launch { repository.preferences.setClockPreference(it) } },
+                onStereo = { scope.launch { repository.preferences.setStereoSeparation(it) } },
+                onMonoMirror = { scope.launch { repository.preferences.setMonoMirror(it) } },
+                onGapKiller = { scope.launch { repository.preferences.setGapKillerMode(it) } },
+                onSongNames = { scope.launch { repository.preferences.setSongNameStyle(it) } },
+                onLyricFont = { scope.launch { repository.preferences.setLyricFontMode(it) } },
+                onLyricColor = { scope.launch { repository.preferences.setLyricColorMode(it) } },
+                onLyricStyle = { scope.launch { repository.preferences.setLyricStyle(it) } }
+            )
+            "about" -> ModernAboutScreen(onBack = { page = "settings" })
+            else -> ModernLibraryScreen(
+                repository = repository,
+                tracks = tracks,
+                config = config,
+                currentTrack = currentTrack,
+                isPlaying = isPlaying,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                onPlayTrack = { playTrack(it); playerOpen = true },
+                onShuffleAll = { tracks.randomOrNull()?.let { playTrack(it, shuffle = true); playerOpen = true } },
+                onToggleFavorite = toggleFavorite,
+                onAddFolder = onPickFolder,
+                onAddFile = onPickFile,
+                onOpenSettings = { page = "settings" },
+                onOpenPlayer = { playerOpen = true },
+                onPlayPause = onPlayPause,
+                onNext = onNext
+            )
+        }
+
+        AnimatedVisibility(
+            visible = playerOpen,
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it }
+        ) {
+            ModernNowPlaying(
+                track = currentTrack,
+                details = activeDetails,
+                config = config,
+                isPlaying = isPlaying,
+                shuffleOn = shuffleOn,
+                repeatMode = repeatMode,
+                isFavorite = currentTrack != null && currentTrack.id in config.favorites,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                tempoStep = tempoStep,
+                tempoPercent = (repository.tempoMultiplierForStep(tempoStep) * 100.0).toInt(),
+                liveVoices = liveVoices,
+                artView = artView,
+                onArtView = { artView = it },
+                onClose = { playerOpen = false },
+                onOpenSheet = { sheetTab = it },
+                onPlayPause = onPlayPause,
+                onPrev = onPrev,
+                onNext = onNext,
+                onSeek = { ms -> controller?.seekTo(ms) },
+                onToggleShuffle = onToggleShuffle,
+                onCycleRepeat = onCycleRepeat,
+                onToggleFavorite = { currentTrack?.let { toggleFavorite(it.id) } },
+                onTempoStep = { repository.setTempoStep(it) },
+                onToggleSidModel = {
+                    scope.launch {
+                        repository.preferences.setSidModel(
+                            if (config.sidModel == SidModel.MOS_6581) SidModel.MOS_8580 else SidModel.MOS_6581
                         )
-                        Spacer(Modifier.width(10.dp))
-                        AssistChip(
-                            onClick = { selectedTab = NavTab.SETTINGS },
-                            label = {
-                                Text(
-                                    if (config.sidModel == SidModel.MOS_6581) "6581" else "8580",
-                                    fontFamily = C64MonoFontFamily,
-                                    fontSize = 11.sp
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = C64Card,
-                                labelColor = C64Cyan
-                            )
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onPickFile) {
-                        Icon(Icons.Default.Description, contentDescription = "Open .SAX / .MUS / .D64 File", tint = C64Cyan)
-                    }
-                    IconButton(onClick = onPickFolder) {
-                        Icon(Icons.Default.CreateNewFolder, contentDescription = "Add Music Folder", tint = C64Yellow)
                     }
                 }
             )
-        },
-        bottomBar = {
-            NavigationBar(containerColor = C64Surface) {
-                NavigationBarItem(
-                    selected = selectedTab == NavTab.PLAYLIST,
-                    onClick = { selectedTab = NavTab.PLAYLIST },
-                    icon = { Icon(Icons.Default.QueueMusic, contentDescription = null) },
-                    label = { Text("Playlist") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == NavTab.NOW_PLAYING,
-                    onClick = { selectedTab = NavTab.NOW_PLAYING },
-                    icon = { Icon(Icons.Default.Album, contentDescription = null) },
-                    label = { Text("Playing") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == NavTab.LYRICS,
-                    enabled = lyricsTabEnabled,
-                    onClick = { if (lyricsTabEnabled) selectedTab = NavTab.LYRICS },
-                    icon = { Icon(Icons.Default.Lyrics, contentDescription = null) },
-                    label = { Text("Lyrics") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == NavTab.SETTINGS,
-                    onClick = { selectedTab = NavTab.SETTINGS },
-                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    label = { Text("Config") }
-                )
-            }
         }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(C64Black)
-        ) {
-            when (selectedTab) {
-                NavTab.PLAYLIST -> PlaylistScreen(
-                    tracks = tracks,
-                    favorites = config.favorites,
-                    currentMediaId = currentMediaId,
-                    onSelectTrack = { index ->
-                        if (controller != null) {
-                            val pkg = context.packageName
-                            val queue = tracks.map {
-                                it.toMediaItem(packageName = pkg, isFavorite = it.id in config.favorites)
-                            }
-                            controller.setMediaItems(queue, index, 0L)
-                            controller.prepare()
-                            controller.play()
-                            selectedTab = NavTab.NOW_PLAYING
-                        }
-                    },
-                    onToggleFavorite = { id ->
-                        scope.launch { repository.preferences.toggleFavorite(id) }
-                    },
-                    onPickFolder = onPickFolder,
-                    onPickFile = onPickFile
-                )
+    }
 
-                NavTab.NOW_PLAYING -> NowPlayingScreen(
-                    track = currentTrack,
-                    details = activeDetails,
-                    isPlaying = isPlaying,
-                    shuffleOn = shuffleOn,
-                    repeatMode = repeatMode,
-                    isFavorite = currentMediaId != null && currentMediaId in config.favorites,
-                    positionMs = positionMs,
-                    durationMs = durationMs,
-                    tempoStep = tempoStep,
-                    tempoPercent = (repository.tempoMultiplierForStep(tempoStep) * 100.0).toInt(),
-                    liveVoices = liveVoices,
-                    sidModel = config.sidModel,
-                    preferKoalaArt = preferKoalaArt,
-                    onToggleArt = { preferKoalaArt = !preferKoalaArt },
-                    onOpenSongInfo = { selectedTab = NavTab.LYRICS },
-                    onPlayPause = {
-                        controller?.let {
-                            if (it.playbackState == Player.STATE_IDLE) it.prepare()
-                            if (it.isPlaying) it.pause() else it.play()
-                        }
-                    },
-                    onPrev = { controller?.seekToPrevious() },
-                    onNext = { controller?.seekToNext() },
-                    onSeek = { ms -> controller?.seekTo(ms) },
-                    onToggleShuffle = { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
-                    onCycleRepeat = {
-                        controller?.let {
-                            it.repeatMode = when (it.repeatMode) {
-                                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                                Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF
-                                else -> Player.REPEAT_MODE_ALL
-                            }
-                        }
-                    },
-                    onToggleFavorite = {
-                        val id = currentMediaId ?: tracks.firstOrNull()?.id
-                        if (id != null) scope.launch { repository.preferences.toggleFavorite(id) }
-                    },
-                    onTempoStep = { repository.setTempoStep(it) }
-                )
-
-                NavTab.LYRICS -> LyricsAndInfoScreen(
-                    details = activeDetails,
-                    liveLyricIndex = liveLyricIdx,
-                    lyricFontMode = config.lyricFontMode,
-                    lyricColorMode = config.lyricColorMode,
-                    lyricStyle = config.lyricStyle
-                )
-
-                NavTab.SETTINGS -> ConfigAndAboutScreen(
-                    config = config,
-                    onSelectSidModel = { scope.launch { repository.preferences.setSidModel(it) } },
-                    onSelectClock = { scope.launch { repository.preferences.setClockPreference(it) } },
-                    onStereoChange = { scope.launch { repository.preferences.setStereoSeparation(it) } },
-                    onMonoMirrorChange = { scope.launch { repository.preferences.setMonoMirror(it) } },
-                    onGapKillerModeChange = { scope.launch { repository.preferences.setGapKillerMode(it) } },
-                    onLyricFontModeChange = { scope.launch { repository.preferences.setLyricFontMode(it) } },
-                    onLyricColorModeChange = { scope.launch { repository.preferences.setLyricColorMode(it) } },
-                    onLyricStyleChange = { scope.launch { repository.preferences.setLyricStyle(it) } }
-                )
-            }
-        }
+    sheetTab?.let { tab ->
+        PlayerSheet(
+            repository = repository,
+            initialTab = tab,
+            tracks = tracks,
+            currentTrack = currentTrack,
+            details = activeDetails,
+            config = config,
+            isPlaying = isPlaying,
+            liveLyricIndex = liveLyricIdx,
+            onDismiss = { sheetTab = null },
+            onPlayTrack = { playTrack(it) },
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onShuffle = onToggleShuffle,
+            onLyricFont = { scope.launch { repository.preferences.setLyricFontMode(it) } }
+        )
     }
 }
 
@@ -530,339 +476,12 @@ private fun renderC64PetsciiRow(line: WdsLyricLine) = buildAnnotatedString {
     }
 }
 
-@Composable
-private fun PlaylistScreen(
-    tracks: List<PlayableTrack>,
-    favorites: Set<String>,
-    currentMediaId: String?,
-    onSelectTrack: (Int) -> Unit,
-    onToggleFavorite: (String) -> Unit,
-    onPickFolder: () -> Unit,
-    onPickFile: () -> Unit
-) {
-    var filterFavoritesOnly by rememberSaveable { mutableStateOf(false) }
-    val displayed = remember(tracks, favorites, filterFavoritesOnly) {
-        if (filterFavoritesOnly) tracks.filter { it.id in favorites } else tracks
-    }
-
-    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FilterChip(
-                selected = !filterFavoritesOnly,
-                onClick = { filterFavoritesOnly = false },
-                label = { Text("All (${tracks.size})") }
-            )
-            FilterChip(
-                selected = filterFavoritesOnly,
-                onClick = { filterFavoritesOnly = true },
-                label = { Text("Favorites (${tracks.count { it.id in favorites }})") }
-            )
-            Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = onPickFolder, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Folder", fontSize = 12.sp)
-            }
-            OutlinedButton(onClick = onPickFile, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(".SAX/.D64", fontSize = 12.sp)
-            }
-        }
-
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
-        ) {
-            itemsIndexed(displayed, key = { _, t -> t.id }) { _, track ->
-                val active = track.id == currentMediaId
-                val fav = track.id in favorites
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (active) Color(0xFF282C48) else C64Surface
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            val masterIdx = tracks.indexOfFirst { it.id == track.id }
-                            if (masterIdx >= 0) onSelectTrack(masterIdx)
-                        }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = track.title,
-                                color = if (active) C64Yellow else Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${track.artist} • ${track.folderLabel}",
-                                color = C64LightGrey,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                BadgePill(
-                                    text = if (track.isSax) ".SAX" else ".MUS",
-                                    color = C64LightBlue
-                                )
-                                BadgePill(
-                                    text = if (track.declaredParts >= 2) "${track.declaredParts}x SID STEREO" else "MONO",
-                                    color = if (track.declaredParts >= 2) C64Cyan else C64LightGrey
-                                )
-                                if (track.hasLyrics) {
-                                    BadgePill(text = "+WORDS", color = C64Yellow)
-                                }
-                            }
-                        }
-                        IconButton(onClick = { onToggleFavorite(track.id) }) {
-                            Icon(
-                                imageVector = if (fav) Icons.Default.Star else Icons.Outlined.StarBorder,
-                                contentDescription = "Favorite",
-                                tint = if (fav) C64Yellow else C64LightGrey
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BadgePill(text: String, color: Color) {
-    Box(
-        modifier = Modifier
-            .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 6.dp, vertical = 1.dp)
-    ) {
-        Text(text = text, color = color, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun NowPlayingScreen(
-    track: PlayableTrack?,
-    details: ActiveSongDetails?,
-    isPlaying: Boolean,
-    shuffleOn: Boolean,
-    repeatMode: Int,
-    isFavorite: Boolean,
-    positionMs: Long,
-    durationMs: Long,
-    tempoStep: Int,
-    tempoPercent: Int,
-    liveVoices: List<VoiceTelemetry>,
-    sidModel: SidModel,
-    preferKoalaArt: Boolean,
-    onToggleArt: () -> Unit,
-    onOpenSongInfo: () -> Unit,
-    onPlayPause: () -> Unit,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
-    onSeek: (Long) -> Unit,
-    onToggleShuffle: () -> Unit,
-    onCycleRepeat: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onTempoStep: (Int) -> Unit
-) {
-    var showKeyboardVisualizer by rememberSaveable { mutableStateOf(true) }
-    var showSpeedControl by rememberSaveable { mutableStateOf(false) }
-    val hasKoalaArt = details?.pictureBitmap != null
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (details != null) {
-            if (hasKoalaArt && preferKoalaArt) {
-                Image(
-                    bitmap = details.pictureBitmap!!.asImageBitmap(),
-                    contentDescription = "C64 Koala / Doodle Artwork",
-                    filterQuality = FilterQuality.None,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxWidth(0.76f)
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(2.dp, C64LightBlue, RoundedCornerShape(8.dp))
-                )
-            } else {
-                // Direct C64 40-column font Title Card rendering (replaces rasterized title-card image!)
-                C64PetsciiTitleCardBox(
-                    lines = details.musCredits,
-                    fallbackTitle = details.saxSong.tags["TI"] ?: track?.title ?: "SIDAMP",
-                    fallbackArtist = details.saxSong.tags["AR"] ?: track?.artist ?: "",
-                    partCount = details.saxSong.declaredParts
-                )
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = details?.saxSong?.tags?.get("TI") ?: track?.title ?: "Ready to Play",
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = C64Yellow,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = details?.saxSong?.tags?.get("AR") ?: track?.artist ?: "Select a .SAX or .MUS track",
-                    fontSize = 14.sp,
-                    color = C64Cyan,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (hasKoalaArt) {
-                IconButton(onClick = onToggleArt) {
-                    Icon(
-                        Icons.Default.Image,
-                        contentDescription = "Toggle Koala Picture / C64 Title Card",
-                        tint = if (preferKoalaArt) C64Yellow else C64LightGrey
-                    )
-                }
-            }
-            IconButton(onClick = { showSpeedControl = !showSpeedControl }) {
-                Icon(
-                    Icons.Default.Speed,
-                    contentDescription = "Tempo Speed",
-                    // Yellow whenever the song is not at normal speed, so a changed tempo is never hidden.
-                    tint = when {
-                        tempoStep != 5 -> C64Yellow
-                        showSpeedControl -> C64Cyan
-                        else -> C64LightGrey
-                    }
-                )
-            }
-            IconButton(onClick = { showKeyboardVisualizer = !showKeyboardVisualizer }) {
-                Icon(
-                    Icons.Default.Piano,
-                    contentDescription = "Toggle C64 Keyboard View",
-                    tint = if (showKeyboardVisualizer) C64Cyan else C64LightGrey
-                )
-            }
-            IconButton(onClick = onOpenSongInfo) {
-                Icon(
-                    Icons.Default.Info,
-                    contentDescription = "Song Info & .SAX Tags",
-                    tint = C64LightGrey
-                )
-            }
-            IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    if (isFavorite) Icons.Default.Star else Icons.Outlined.StarBorder,
-                    contentDescription = "Favorite",
-                    tint = if (isFavorite) C64Yellow else C64LightGrey
-                )
-            }
-        }
-
-        if (showKeyboardVisualizer) {
-            Spacer(Modifier.height(8.dp))
-            C64VoiceKeyboardView(voices = liveVoices)
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        val safeTotal = maxOf(durationMs, positionMs, 1000L)
-        Slider(
-            value = (positionMs.toFloat() / safeTotal.toFloat()).coerceIn(0f, 1f),
-            onValueChange = { frac -> onSeek((frac * safeTotal).toLong()) },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatTime(positionMs), fontFamily = C64MonoFontFamily, fontSize = 11.sp, color = Color.White)
-            Text(
-                "${sidModel.name.replace('_', ' ')} • ${details?.saxSong?.declaredParts ?: 1} SID" +
-                    if (tempoStep != 5) " • SPEED $tempoPercent%" else "",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
-                color = C64LightGrey
-            )
-            Text(formatTime(safeTotal), fontFamily = C64MonoFontFamily, fontSize = 11.sp, color = Color.White)
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onToggleShuffle) {
-                Icon(
-                    Icons.Default.Shuffle,
-                    contentDescription = "Shuffle",
-                    tint = if (shuffleOn) C64Yellow else C64LightGrey
-                )
-            }
-            IconButton(onClick = onPrev) {
-                Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(34.dp))
-            }
-            FilledIconButton(
-                onClick = onPlayPause,
-                modifier = Modifier.size(62.dp)
-            ) {
-                Icon(
-                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = "Play / Pause",
-                    modifier = Modifier.size(36.dp)
-                )
-            }
-            IconButton(onClick = onNext) {
-                Icon(Icons.Default.SkipNext, contentDescription = "Next", modifier = Modifier.size(34.dp))
-            }
-            IconButton(onClick = onCycleRepeat) {
-                Icon(
-                    if (repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                    contentDescription = "Repeat Mode",
-                    tint = if (repeatMode != Player.REPEAT_MODE_OFF) C64Yellow else C64LightGrey
-                )
-            }
-        }
-
-        if (showSpeedControl) {
-            Spacer(Modifier.height(8.dp))
-            SpeedControlStrip(
-                tempoStep = tempoStep,
-                tempoPercent = tempoPercent,
-                onTempoStep = onTempoStep
-            )
-        }
-    }
-}
-
 /**
  * Compact tempo control: - SPEED 100% +. Steps follow the C64 SIDAmp table (1..9, 5 = 100%).
  * Tapping the label returns to normal speed.
  */
 @Composable
-private fun SpeedControlStrip(tempoStep: Int, tempoPercent: Int, onTempoStep: (Int) -> Unit) {
+internal fun SpeedControlStrip(tempoStep: Int, tempoPercent: Int, onTempoStep: (Int) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -890,61 +509,9 @@ private fun SpeedControlStrip(tempoStep: Int, tempoPercent: Int, onTempoStep: (I
     }
 }
 
+/** The song's lyrics (.WDS), following the song: the current line scrolls into view. */
 @Composable
-private fun C64VoiceKeyboardView(voices: List<VoiceTelemetry>) {
-    val voiceColors = listOf(
-        Color(0xFF813338), C64Yellow, Color(0xFF2E2C9B),
-        Color(0xFFC46C71), Color(0xFFA9FF9F), C64LightBlue
-    )
-    Card(
-        colors = CardDefaults.cardColors(containerColor = C64Surface),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(8.dp)) {
-            Text(
-                "VOICE MONITOR (C1–B6)",
-                fontSize = 10.sp,
-                fontFamily = C64MonoFontFamily,
-                color = C64LightGrey
-            )
-            Spacer(Modifier.height(4.dp))
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(46.dp)
-                    .background(Color(0xFF0E0F18))
-            ) {
-                val totalSemitones = 72
-                val keyW = size.width / totalSemitones
-                val blackPattern = setOf(1, 3, 6, 8, 10)
-
-                for (s in 0 until totalSemitones) {
-                    val isBlack = (s % 12) in blackPattern
-                    drawRect(
-                        color = if (isBlack) Color(0xFF1A1C2A) else Color(0xFF343850),
-                        topLeft = Offset(s * keyW, 0f),
-                        size = Size((keyW - 1f).coerceAtLeast(1f), if (isBlack) size.height * 0.6f else size.height)
-                    )
-                }
-
-                voices.forEachIndexed { idx, v ->
-                    if (v.gateOn && v.semitone >= 12) {
-                        val slot = (v.semitone - 12).coerceIn(0, totalSemitones - 1)
-                        val col = voiceColors[idx % voiceColors.size]
-                        drawRect(
-                            color = col,
-                            topLeft = Offset(slot * keyW, 0f),
-                            size = Size(keyW.coerceAtLeast(3f), size.height)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LyricsAndInfoScreen(
+internal fun LyricsList(
     details: ActiveSongDetails?,
     liveLyricIndex: Int,
     lyricFontMode: LyricFontMode,
@@ -952,35 +519,14 @@ private fun LyricsAndInfoScreen(
     lyricStyle: LyricStyle
 ) {
     val hasLyrics = details?.parsedWds?.hasDisplayableLyrics == true
-    var showTagsTab by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
-
     val wds = details?.parsedWds
-    LaunchedEffect(liveLyricIndex, showTagsTab) {
-        if (!showTagsTab && wds != null && liveLyricIndex in 1..wds.lines.size) {
+    LaunchedEffect(liveLyricIndex) {
+        if (wds != null && liveLyricIndex in 1..wds.lines.size) {
             listState.animateScrollToItem((liveLyricIndex - 2).coerceAtLeast(0))
         }
     }
-
-    Column(Modifier.fillMaxSize().padding(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = !showTagsTab,
-                onClick = { showTagsTab = false },
-                label = { Text("Karaoke Lyrics (.WDS)") },
-                leadingIcon = { Icon(Icons.Default.Lyrics, contentDescription = null, modifier = Modifier.size(16.dp)) }
-            )
-            FilterChip(
-                selected = showTagsTab,
-                onClick = { showTagsTab = true },
-                label = { Text("Song Info & .SAX Tags") },
-                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(16.dp)) }
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        if (!showTagsTab) {
+    Column(Modifier.fillMaxSize()) {
             when {
                 wds == null || !hasLyrics -> Column(
                     Modifier.fillMaxSize(),
@@ -996,12 +542,7 @@ private fun LyricsAndInfoScreen(
                         )
                         Spacer(Modifier.height(16.dp))
                     }
-                    Text(
-                        "NO LYRICS FOR THIS SONG",
-                        fontFamily = C64MonoFontFamily,
-                        fontSize = 13.sp,
-                        color = C64LightGrey
-                    )
+                    Text("No lyrics for this song", fontSize = 15.sp, color = ModernText2)
                 }
                 wds.unsupportedPageFormat -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("PAGE-STYLE .WDS FORMAT NOT SUPPORTED", fontFamily = C64MonoFontFamily, fontSize = 12.sp, color = C64Yellow)
@@ -1048,7 +589,12 @@ private fun LyricsAndInfoScreen(
                     }
                 }
             }
-        } else {
+    }
+}
+
+/** Song info: the .SAX tags and timing, and the .MUS title card. */
+@Composable
+internal fun SongInfoList(details: ActiveSongDetails?) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 if (details != null) {
                     val clockLabel = when (details.saxSong.videoClock) {
@@ -1095,8 +641,6 @@ private fun LyricsAndInfoScreen(
                     }
                 }
             }
-        }
-    }
 }
 
 @Composable
@@ -1246,282 +790,6 @@ private fun InfoPair(label: String, value: String) {
             color = Color.White,
             fontFamily = FontFamily.Monospace,
             fontSize = 12.sp
-        )
-    }
-}
-
-@Composable
-private fun ConfigAndAboutScreen(
-    config: SidAmpConfig,
-    onSelectSidModel: (SidModel) -> Unit,
-    onSelectClock: (ClockPreference) -> Unit,
-    onStereoChange: (Float) -> Unit,
-    onMonoMirrorChange: (Boolean) -> Unit,
-    onGapKillerModeChange: (GapKillerMode) -> Unit,
-    onLyricFontModeChange: (LyricFontMode) -> Unit,
-    onLyricColorModeChange: (LyricColorMode) -> Unit,
-    onLyricStyleChange: (LyricStyle) -> Unit
-) {
-    val context = LocalContext.current
-    var quipIndex by remember { mutableIntStateOf((C64_ABOUT_QUIPS.indices).random()) }
-    val (quipText, quipColorIdx) = C64_ABOUT_QUIPS[quipIndex]
-
-    fun openUrl(url: String) {
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // 1. SID Chip Model Selection (6581 vs 8580)
-        Card(colors = CardDefaults.cardColors(containerColor = C64Surface), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "SID CHIP MODEL (6581 VS 8580)",
-                    color = C64Yellow,
-                    fontFamily = C64MonoFontFamily,
-                    fontSize = 13.sp
-                )
-                SidModel.entries.forEach { model ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (config.sidModel == model) C64Card else Color.Transparent)
-                            .clickable { onSelectSidModel(model) }
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = config.sidModel == model,
-                            onClick = { onSelectSidModel(model) }
-                        )
-                        Column(Modifier.padding(start = 6.dp)) {
-                            Text(model.label, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text(model.subtitle, fontSize = 12.sp, color = C64LightGrey)
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2. Playback, Stereo & Smart Acoustic Gap Killer
-        Card(colors = CardDefaults.cardColors(containerColor = C64Surface), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("PLAYBACK & STEREO", color = C64Cyan, fontFamily = C64MonoFontFamily, fontSize = 13.sp)
-
-                Text("Stereo Separation (${(config.stereoSeparation * 100).toInt()}%)", fontSize = 13.sp)
-                Slider(
-                    value = config.stereoSeparation,
-                    onValueChange = onStereoChange
-                )
-
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Mirror Mono Songs to 2nd SID")
-                        Text("Dual-SID fullness for 3-voice .MUS songs", fontSize = 12.sp, color = C64LightGrey)
-                    }
-                    Switch(checked = config.monoMirrorSecondSid, onCheckedChange = onMonoMirrorChange)
-                }
-
-                HorizontalDivider(color = C64Card)
-                Text("Gap Killer (End-of-Track Silence)", fontWeight = FontWeight.SemiBold)
-                GapKillerMode.entries.forEach { mode ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { onGapKillerModeChange(mode) }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = config.gapKillerMode == mode,
-                            onClick = { onGapKillerModeChange(mode) }
-                        )
-                        Column(Modifier.padding(start = 4.dp)) {
-                            Text(mode.label, fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Medium)
-                            Text(mode.subtitle, fontSize = 11.sp, color = C64LightGrey)
-                        }
-                    }
-                }
-
-                HorizontalDivider(color = C64Card)
-                Text("C64 Master Crystal Timing", fontWeight = FontWeight.SemiBold)
-                ClockPreference.entries.forEach { pref ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onSelectClock(pref) },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = config.clockPreference == pref, onClick = { onSelectClock(pref) })
-                        Text(pref.label, fontSize = 13.sp)
-                    }
-                }
-            }
-        }
-
-        // 3. Lyrics Display Customization (C64 vs Modern Font, Monochrome White vs Original C64 Colors, Highlight Style)
-        Card(colors = CardDefaults.cardColors(containerColor = C64Surface), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("LYRICS DISPLAY", color = C64Yellow, fontFamily = C64MonoFontFamily, fontSize = 13.sp)
-
-                Text("Lyric Font Style", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                LyricFontMode.entries.forEach { fm ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onLyricFontModeChange(fm) },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = config.lyricFontMode == fm, onClick = { onLyricFontModeChange(fm) })
-                        Text(fm.label, fontSize = 13.sp)
-                    }
-                }
-
-                HorizontalDivider(color = C64Card)
-                Text("Lyric Text Color", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                LyricColorMode.entries.forEach { cm ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onLyricColorModeChange(cm) },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = config.lyricColorMode == cm, onClick = { onLyricColorModeChange(cm) })
-                        Text(cm.label, fontSize = 13.sp)
-                    }
-                }
-
-                HorizontalDivider(color = C64Card)
-                Text("Karaoke Lyric Highlight Style", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                LyricStyle.entries.forEach { st ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onLyricStyleChange(st) },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = config.lyricStyle == st, onClick = { onLyricStyleChange(st) })
-                        Text(st.label, fontSize = 13.sp)
-                    }
-                }
-            }
-        }
-
-        // 4. Authentic SIDAmp About, Greetz, Testers & Jerry Roth (Dr. J) Tribute!
-        Card(colors = CardDefaults.cardColors(containerColor = C64Surface), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SidAmpBoltIcon(size = 28.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            buildAnnotatedString {
-                                withStyle(SpanStyle(color = Color.White)) { append("SID") }
-                                withStyle(SpanStyle(color = C64Yellow)) { append("AMP ") }
-                                withStyle(SpanStyle(color = C64LightGrey)) { append("V1.0R2") }
-                            },
-                            fontFamily = C64MonoFontFamily,
-                            fontSize = 15.sp
-                        )
-                        Text("CGSC SIDPLAYER FOR ANDROID & AUTO", fontFamily = C64MonoFontFamily, fontSize = 10.sp, color = C64LightBlue)
-                    }
-                }
-
-                Text("BY CHRIS KEWL", fontFamily = C64MonoFontFamily, fontSize = 12.sp, color = Color.White)
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(C64Card)
-                        .clickable { openUrl("https://chriskewl.com") }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("INFO & UPDATES: ", fontFamily = C64MonoFontFamily, fontSize = 10.sp, color = C64LightGrey)
-                    Text("CHRISKEWL.COM", fontFamily = C64MonoFontFamily, fontSize = 11.sp, color = C64Cyan)
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Icons.Default.OpenInNew, contentDescription = null, tint = C64Cyan, modifier = Modifier.size(14.dp))
-                }
-
-                // Tappable rotating C64 Easter-Egg Quip Banner (all 10 quips from build_help.py!)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFF0E0F18))
-                        .clickable { quipIndex = (quipIndex + 1) % C64_ABOUT_QUIPS.size }
-                        .padding(10.dp)
-                ) {
-                    Text(
-                        text = "“$quipText”",
-                        fontFamily = C64MonoFontFamily,
-                        fontSize = 11.sp,
-                        color = c64Color(quipColorIdx)
-                    )
-                }
-
-                HorizontalDivider(color = C64Card)
-                Text("GREETZ", fontFamily = C64MonoFontFamily, fontSize = 12.sp, color = C64Yellow)
-                CreditEntry("MR. MEESEEKS", 14, "Android & C64 Co-Dev, Engine, Mockups & Testing (\"Caaan do!\")")
-                CreditEntry("CRAIG CHAMBERLAIN & COMPUTE!", 3, "The original Sidplayer and the .MUS, .STR and .WDS formats")
-                CreditEntry("MARK DICKINSON", 13, "Creator of the Stereo Sidplayer, the inspiration for SIDAmp")
-                CreditEntry("VANESSA EZEKOWITZ", 10, "Stereo Sidplayer decompilation")
-                CreditEntry(
-                    name = "PETER WEIGHILL",
-                    colorIdx = 7,
-                    desc = "Curator of the CGSC: C64MUSIC.CO.UK",
-                    url = "https://www.c64music.co.uk",
-                    onOpenUrl = ::openUrl
-                )
-
-                HorizontalDivider(color = C64Card)
-                Text("IN MEMORIAM & SPECIAL TRIBUTE", fontFamily = C64MonoFontFamily, fontSize = 12.sp, color = C64Cyan)
-                CreditEntry(
-                    "JERRY ROTH (DR. J / DRJ5)",
-                    7,
-                    "Master Q-Link & Columbus Ohio SID Convention Sidranger — thank you for the timeless rock & roll SID arrangements that still light up every SID chip."
-                )
-
-                HorizontalDivider(color = C64Card)
-                Text("THANKS TO THE TESTERS", fontFamily = C64MonoFontFamily, fontSize = 12.sp, color = C64Yellow)
-                CreditEntry("SASIAH (MY LOVE)", 10, "AQUIETALCOVE.COM", "https://aquietalcove.com", ::openUrl)
-                CreditEntry("SNOGPITCH", 7, "KEEP ON COMMODORING")
-                CreditEntry("MIECES", 14, "MIECESWORLD.COM", "https://miecesworld.com", ::openUrl)
-                CreditEntry("MONROEWORLD", 13, "MONROEWORLD.COM", "https://monroeworld.com", ::openUrl)
-                CreditEntry("BOSBESSEN", 8, "Hardware & Disk Testing")
-
-                Spacer(Modifier.height(2.dp))
-                Text("...AND YOU, FOR LISTENING!", fontFamily = C64MonoFontFamily, fontSize = 11.sp, color = Color.White)
-                Text(
-                    "Free Software: GPL-3.0-or-later • Package: org.sidamp.player • Zero telemetry, zero ads.",
-                    fontSize = 11.sp,
-                    color = C64LightGrey
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CreditEntry(
-    name: String,
-    colorIdx: Int,
-    desc: String,
-    url: String? = null,
-    onOpenUrl: ((String) -> Unit)? = null
-) {
-    Column(
-        modifier = if (url != null && onOpenUrl != null) {
-            Modifier.fillMaxWidth().clickable { onOpenUrl(url) }.padding(vertical = 2.dp)
-        } else {
-            Modifier.fillMaxWidth().padding(vertical = 2.dp)
-        }
-    ) {
-        Text(name, fontFamily = C64MonoFontFamily, fontSize = 11.sp, color = c64Color(colorIdx))
-        Text(
-            desc,
-            fontSize = 12.sp,
-            color = if (url != null) C64Cyan else C64LightGrey
         )
     }
 }

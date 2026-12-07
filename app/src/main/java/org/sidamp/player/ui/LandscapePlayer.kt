@@ -423,7 +423,7 @@ private fun LyricsMode(
 // ---------------------------------------------------------------- 4: retro keyboard
 
 @Composable
-private fun KeyboardMode(
+internal fun KeyboardMode(
     track: PlayableTrack?,
     details: ActiveSongDetails,
     voices: List<VoiceTelemetry>,
