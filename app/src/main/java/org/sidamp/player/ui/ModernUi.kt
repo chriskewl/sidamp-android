@@ -1088,7 +1088,6 @@ internal fun ModernAboutScreen(onBack: () -> Unit) {
                 Image(
                     painter = painterResource(R.drawable.qr_chriskewl),
                     contentDescription = "QR code for chriskewl.com",
-                    filterQuality = FilterQuality.None,
                     modifier = Modifier.size(104.dp).clip(RoundedCornerShape(6.dp))
                 )
                 Spacer(Modifier.width(16.dp))
