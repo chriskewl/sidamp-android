@@ -135,11 +135,27 @@ internal fun LandscapePlayer(
     val modes = remember(hasLyrics) {
         LandscapeMode.entries.filter { it != LandscapeMode.LYRICS || hasLyrics }
     }
-    val startIndex = modes.indexOfFirst { it.name == savedMode }.coerceAtLeast(0)
-    val pagerState = rememberPagerState(initialPage = PAGER_MIDDLE + startIndex) { PAGER_MIDDLE * 2 }
+    // The mode the listener picked is the source of truth. The pager is endless (page mod modes.size),
+    // so when the list of modes changes (a song with or without lyrics, or details still loading) the same
+    // page would land on another mode: put the pager back on the chosen one instead. Songs without lyrics
+    // show the title card in place of LYRICS, without forgetting that lyrics were chosen.
+    var chosenMode by rememberSaveable { mutableStateOf(savedMode) }
+    val shownMode = modes.firstOrNull { it.name == chosenMode } ?: LandscapeMode.TITLE_CARD
+    val pagerState = rememberPagerState(initialPage = PAGER_MIDDLE + modes.indexOf(shownMode)) { PAGER_MIDDLE * 2 }
     LaunchedEffect(pagerState, modes) {
-        snapshotFlow { pagerState.settledPage }.collect { page ->
-            onModeChange(modes[Math.floorMod(page, modes.size)].name)
+        val page = pagerState.currentPage
+        val wanted = modes.indexOf(shownMode)
+        if (Math.floorMod(page, modes.size) != wanted) {
+            pagerState.scrollToPage(page - Math.floorMod(page, modes.size) + wanted)
+        }
+        var lastShown = shownMode
+        snapshotFlow { pagerState.settledPage }.collect { settled ->
+            val mode = modes[Math.floorMod(settled, modes.size)]
+            if (mode != lastShown) { // a swipe by the listener
+                lastShown = mode
+                chosenMode = mode.name
+                onModeChange(mode.name)
+            }
         }
     }
 
