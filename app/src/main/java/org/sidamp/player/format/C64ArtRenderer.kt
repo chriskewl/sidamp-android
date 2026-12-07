@@ -148,94 +148,89 @@ object C64ArtRenderer {
         return Bitmap.createBitmap(pixels, 320, 200, Bitmap.Config.ARGB_8888)
     }
 
+    /** C64 color pairs for generated covers: background, title, artist (palette indexes). */
+    private val COVER_COLORS = arrayOf(
+        intArrayOf(6, 7, 14), intArrayOf(0, 14, 15), intArrayOf(11, 1, 15), intArrayOf(2, 1, 15), intArrayOf(9, 7, 15),
+        intArrayOf(4, 1, 15), intArrayOf(6, 1, 14), intArrayOf(0, 10, 15), intArrayOf(11, 13, 15), intArrayOf(8, 1, 7)
+    )
+
     /**
-     * Renders an authentic 640x640 C64 Title Card cover bitmap for Android Auto & Lock Screen
-     * using the bundled 8x8 C64 PETSCII TrueType font.
+     * The cover for a song without a picture (Android Auto, lock screen, Picture mode, Library thumbnails):
+     * 600x600, the title in the SIDAmp C64 font on a C64 color, the artist under it, the C64 bolt in the corner.
+     * The colors come from the title, so a song always gets the same cover.
      */
     fun renderFallbackTitleCard(
         context: Context?,
         title: String,
         artist: String,
-        partCount: Int,
-        credits: List<WdsLyricLine>
+        @Suppress("UNUSED_PARAMETER") partCount: Int,
+        @Suppress("UNUSED_PARAMETER") credits: List<WdsLyricLine>
     ): Bitmap {
-        val bmp = Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888)
+        val size = 600
+        val margin = 48
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val paint = Paint()
-        paint.isAntiAlias = false
-
-        canvas.drawColor(0xFF000000.toInt())
-
-        // Outer C64 Light Blue frame
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 6f
-        paint.color = C64_PALETTE[14]
-        canvas.drawRect(14f, 14f, 626f, 626f, paint)
-        paint.style = Paint.Style.FILL
-
-        // C64 Rainbow stripes along bottom
-        val stripes = intArrayOf(2, 8, 7, 5, 14)
-        stripes.forEachIndexed { idx, colIdx ->
-            paint.color = C64_PALETTE[colIdx]
-            canvas.drawRect(24f, 560f + idx * 10f, 616f, 568f + idx * 10f, paint)
+        val colors = COVER_COLORS[Math.floorMod(title.uppercase().hashCode(), COVER_COLORS.size)]
+        canvas.drawColor(C64_PALETTE[colors[0]])
+        val paint = Paint().apply {
+            isAntiAlias = false
+            isFilterBitmap = false
+            hinting = Paint.HINTING_OFF
+            typeface = context?.let { getC64Typeface(it) } ?: Typeface.MONOSPACE
         }
-
-        // SIDAmp Lightning Bolt
-        val boltPts = arrayOf(
-            23f to 0f, 40f to 0f, 27f to 15f, 38f to 15f, 9f to 40f, 17f to 22f, 5f to 22f
-        )
-        fun drawBolt(dx: Float, dy: Float, scale: Float, color: Int) {
-            val path = Path()
-            boltPts.forEachIndexed { i, (px, py) ->
-                val x = dx + px * scale
-                val y = dy + py * scale
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            path.close()
-            paint.color = color
-            canvas.drawPath(path, paint)
+        val titleLines = wrapWords(title.uppercase().trim().ifEmpty { "SIDAMP" }, 10).take(4)
+        val longest = titleLines.maxOf { it.length }.coerceAtLeast(1)
+        val scale = ((size - 2 * margin) / (8 * longest)).coerceIn(3, 7)
+        var y = 60f
+        paint.color = C64_PALETTE[colors[1]]
+        paint.textSize = 8f * scale
+        for (line in titleLines) {
+            canvas.drawText(line, margin.toFloat(), y + 7f * scale, paint)
+            y += 10f * scale
         }
-        drawBolt(264f, 46f, 2.8f, C64_PALETTE[8])
-        drawBolt(256f, 38f, 2.8f, C64_PALETTE[1])
-        drawBolt(260f, 42f, 2.8f, C64_PALETTE[7])
-
-        val tf = if (context != null) getC64Typeface(context) else Typeface.MONOSPACE
-        paint.typeface = tf
-        paint.textAlign = Paint.Align.CENTER
+        paint.color = C64_PALETTE[colors[2]]
         paint.textSize = 24f
-        paint.color = C64_PALETTE[1]
-        canvas.drawText("SIDAMP  ${if (partCount >= 2) "${partCount * 3}-VOICE" else "3-VOICE"}", 320f, 198f, paint)
-
-        paint.textSize = 20f
-        paint.color = C64_PALETTE[7]
-        canvas.drawText(title.uppercase().take(28), 320f, 240f, paint)
-
-        if (artist.isNotBlank()) {
-            paint.textSize = 16f
-            paint.color = C64_PALETTE[3]
-            canvas.drawText(artist.uppercase().take(34), 320f, 274f, paint)
+        for (line in wrapWords(artist.uppercase().trim(), 20).take(2)) {
+            canvas.drawText(line, margin.toFloat(), y + 30f, paint)
+            y += 32f
         }
+        drawBolt(canvas, size - margin - 60, size - margin - 60, 1.5f)
+        return bmp
+    }
 
-        // Draw exact 40-column PETSCII credit rows with bundled C64 PUA glyphs!
-        if (credits.isNotEmpty()) {
-            paint.textAlign = Paint.Align.LEFT
-            val cellPx = 14f // 40 * 14 = 560px centered inside 640px!
-            paint.textSize = cellPx
-            val x0 = 40f
-            var y = 340f
-            credits.take(7).forEach { line ->
-                var curX = x0
-                for (sp in line.spans) {
-                    if (sp.c64Text.isEmpty()) continue
-                    paint.color = C64_PALETTE[sp.c64ColorIndex.coerceIn(0, 15)]
-                    canvas.drawText(sp.c64Text, curX, y, paint)
-                    curX += sp.c64Text.length * cellPx
+    /** Draws the C64 bolt (40 x 40 px at [scale] 1) with its top-left corner at [left], [top]. */
+    fun drawBolt(canvas: Canvas, left: Int, top: Int, scale: Float) {
+        val paint = Paint().apply { isAntiAlias = false }
+        for (row in 0 until C64Bolt.HEIGHT) {
+            val line = C64Bolt.ROWS[row]
+            for (col in 0 until C64Bolt.WIDTH) {
+                val c = when (line[col]) {
+                    'w' -> C64_PALETTE[1]
+                    'y' -> C64_PALETTE[7]
+                    'o' -> C64_PALETTE[8]
+                    else -> continue
                 }
-                y += cellPx
+                paint.color = c
+                val x = left + col * 2 * scale
+                val yy = top + row * scale
+                canvas.drawRect(x, yy, x + 2 * scale, yy + scale, paint)
             }
         }
+    }
 
-        return bmp
+    private fun wrapWords(text: String, width: Int): List<String> {
+        val out = mutableListOf<String>()
+        var cur = ""
+        for (word in text.split(Regex("\\s+")).filter { it.isNotEmpty() }) {
+            var w = word
+            while (w.length > width) {
+                if (cur.isNotEmpty()) { out.add(cur); cur = "" }
+                out.add(w.take(width)); w = w.drop(width)
+            }
+            cur = if (cur.isEmpty()) w else if (cur.length + 1 + w.length <= width) "$cur $w" else { out.add(cur); w }
+        }
+        if (cur.isNotEmpty()) out.add(cur)
+        return out
     }
 
     fun bitmapToPngBytes(bmp: Bitmap): ByteArray {
