@@ -44,6 +44,12 @@ Use American spelling everywhere, on-screen text included.
   PAL and NTSC alike. **Never let FL's PAL/NTSC bits change the time bar** (Chris's rule): the length shown is
   the length listed. ME is where the last note ends: GAPLESS ends the song there. (Merged 2026-12-06.)
 
+## Font
+- `app/src/main/res/font/c64_mono.ttf` (SIDAmp C64 Mono, GPL) is built from `tools/font/c64_mono.glyphs.txt` (8x8 grids,
+  drawn by hand to match the C64 screen; never extracted from the Commodore character ROM) by
+  `tools/font/build_font.py`. Edit the grids, run the script, commit both. `tools/font/charset-sheet.png` shows all
+  256 characters of each set in the `POKE 1024+I,I` layout for comparing with a real C64.
+
 ## Library index
 - `library-index.json` (app files dir) lists every song found with its `TrackSource` (SAX file, MUS set, disk entry),
   so startup is instant; a background rescan then adds/drops songs. A folder or file that can't be read keeps its
