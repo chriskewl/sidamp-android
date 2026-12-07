@@ -76,8 +76,9 @@ Use American spelling everywhere, on-screen text included.
   C6 E6, pulse), alternating left/right; bars 9-10 = all eight as a C major chord. Already plays right here.
 - Built-in demos (`app/src/main/assets/demo/`, in this order at the top of the playlist): `SIDAmp Anthem.sax` and
   `Johnny B Goode.sax` (re-saved with LN in player calls; flagged NTSC).
-- `SIDAMPANTHEM.SAX` (Chris's anthem, fixed .STR; built-in demo 1): stereo + lyrics + Koala (DJ Wags); all six voices end together at tick 3840.
+- `SIDAMPANTHEM.SAX` (Chris's anthem, fixed .STR; built-in demo 1): stereo + lyrics + Koala (DJ Wags, PI crop byte 1 =
+  left, where he sits); all six voices end together at tick 3840.
 - The nine .SAX test songs (CHERRYBOMB, DIEDINYOUR, FASTCAR, GYPSY, HAZYSHADEOF, HERECOMES, IGETWEAK,
-  JOHNNYBGOODE, VAN HALEN) - mono and stereo, most with lyrics; `FASTCAR.SAX` carries a Koala picture (DJ Wags,
-  Chris's character).
+  JOHNNYBGOODE, VAN HALEN) - mono and stereo, most with lyrics. `FASTCAR.SAX` no longer carries a picture
+  (removed 2026-12-06; its old PI had no crop byte).
 - The CGSC folders (/CGSC/DC Star, DC Star and Cpr, DC Starr: hundreds of songs, sub-folders, long names).
