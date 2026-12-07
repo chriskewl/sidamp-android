@@ -138,6 +138,7 @@ import org.sidamp.player.settings.LyricFontMode
 import org.sidamp.player.settings.LyricStyle
 import org.sidamp.player.settings.SidAmpConfig
 import org.sidamp.player.settings.SidModel
+import org.sidamp.player.settings.SongNameStyle
 
 // Authentic rotating Easter-egg quips from C64 SIDAmp build_help.py BLURBS
 internal val C64_ABOUT_QUIPS = listOf(
@@ -260,7 +261,9 @@ fun SidAmpApp(
             onPrev = onPrev,
             onNext = onNext,
             onToggleShuffle = onToggleShuffle,
-            onCycleRepeat = onCycleRepeat
+            onCycleRepeat = onCycleRepeat,
+            onSeek = { ms -> controller?.seekTo(ms) },
+            titleCase = config.songNameStyle == SongNameStyle.TITLE_CASE
         )
         return
     }

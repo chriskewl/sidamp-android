@@ -1,5 +1,9 @@
 package org.sidamp.player.ui
 
+import org.sidamp.player.format.DisplayNames
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -127,7 +131,9 @@ internal fun LandscapePlayer(
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onToggleShuffle: () -> Unit,
-    onCycleRepeat: () -> Unit
+    onCycleRepeat: () -> Unit,
+    onSeek: (Long) -> Unit = {},
+    titleCase: Boolean = true
 ) {
     FullScreenWhileShown(keepAwake = isPlaying)
 
@@ -184,7 +190,7 @@ internal fun LandscapePlayer(
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 when {
                     details == null -> Text("READY.", fontFamily = C64MonoFontFamily, fontSize = 20.sp, color = C64LightBlue)
-                    mode == LandscapeMode.PICTURE -> PictureMode(track, details, positionMs, durationMs)
+                    mode == LandscapeMode.PICTURE -> PictureMode(track, details, positionMs, durationMs, titleCase)
                     mode == LandscapeMode.TITLE_CARD -> TitleCardMode(track, details)
                     mode == LandscapeMode.LYRICS -> LyricsMode(details, liveLyricIndex, lyricFontMode, lyricColorMode, lyricStyle)
                     else -> KeyboardMode(track, details, liveVoices, positionMs, durationMs)
@@ -192,22 +198,24 @@ internal fun LandscapePlayer(
             }
         }
 
-        AnimatedVisibility(
-            visible = controlsVisible,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)
-        ) {
-            ControlBubble(
+        AnimatedVisibility(visible = controlsVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+            ControlOverlay(
+                track = track,
+                details = details,
+                titleCase = titleCase,
                 isPlaying = isPlaying,
                 shuffleOn = shuffleOn,
                 repeatMode = repeatMode,
+                positionMs = positionMs,
+                durationMs = durationMs,
                 onAny = { touchCount++ },
+                onHide = { controlsVisible = false },
                 onPlayPause = onPlayPause,
                 onPrev = onPrev,
                 onNext = onNext,
                 onToggleShuffle = onToggleShuffle,
-                onCycleRepeat = onCycleRepeat
+                onCycleRepeat = onCycleRepeat,
+                onSeek = onSeek
             )
         }
     }
@@ -230,48 +238,86 @@ private fun FullScreenWhileShown(keepAwake: Boolean) {
     }
 }
 
+/**
+ * Tap-for-controls, like Spotify and YouTube Music in landscape: the mode dims behind a dark layer, title and
+ * artist top left, a hide button top right, the controls in the middle and the seek bar along the bottom.
+ */
 @Composable
-private fun ControlBubble(
+private fun ControlOverlay(
+    track: PlayableTrack?,
+    details: ActiveSongDetails?,
+    titleCase: Boolean,
     isPlaying: Boolean,
     shuffleOn: Boolean,
     repeatMode: Int,
+    positionMs: Long,
+    durationMs: Long,
     onAny: () -> Unit,
+    onHide: () -> Unit,
     onPlayPause: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onToggleShuffle: () -> Unit,
-    onCycleRepeat: () -> Unit
+    onCycleRepeat: () -> Unit,
+    onSeek: (Long) -> Unit
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier
-            .clip(RoundedCornerShape(40.dp))
-            .background(Color(0xE01C1E30))
-            .padding(horizontal = 14.dp, vertical = 6.dp)
-    ) {
-        IconButton(onClick = { onAny(); onToggleShuffle() }) {
-            Icon(Icons.Default.Shuffle, contentDescription = "Shuffle", tint = if (shuffleOn) C64Yellow else Color(0xFFE6E6E6))
-        }
-        IconButton(onClick = { onAny(); onPrev() }) {
-            Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = Color(0xFFE6E6E6), modifier = Modifier.size(30.dp))
-        }
-        IconButton(
-            onClick = { onAny(); onPlayPause() },
-            modifier = Modifier.size(56.dp).clip(CircleShape),
-            colors = IconButtonDefaults.iconButtonColors(containerColor = C64Yellow, contentColor = Color.Black)
+    val title = DisplayNames.show(details?.saxSong?.tags?.get("TI") ?: track?.title ?: "SIDAmp", titleCase)
+    val artist = DisplayNames.show(details?.saxSong?.tags?.get("AR") ?: track?.artist ?: "", titleCase)
+    Box(Modifier.fillMaxSize().background(Color(0xA6000000))) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 28.dp, end = 16.dp, top = 18.dp)
         ) {
-            Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = "Play / Pause", modifier = Modifier.size(32.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (artist.isNotBlank()) Text(artist, fontSize = 15.sp, color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            IconButton(onClick = onHide, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Hide controls", tint = Color.White, modifier = Modifier.size(28.dp))
+            }
         }
-        IconButton(onClick = { onAny(); onNext() }) {
-            Icon(Icons.Default.SkipNext, contentDescription = "Next", tint = Color(0xFFE6E6E6), modifier = Modifier.size(30.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            IconButton(onClick = { onAny(); onToggleShuffle() }, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Default.Shuffle, contentDescription = "Shuffle", tint = if (shuffleOn) C64Yellow else ModernText2)
+            }
+            IconButton(onClick = { onAny(); onPrev() }, modifier = Modifier.size(56.dp)) {
+                Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(36.dp))
+            }
+            IconButton(
+                onClick = { onAny(); onPlayPause() },
+                modifier = Modifier.size(72.dp).clip(CircleShape),
+                colors = IconButtonDefaults.iconButtonColors(containerColor = Color.White, contentColor = Color.Black)
+            ) {
+                Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (isPlaying) "Pause" else "Play", modifier = Modifier.size(36.dp))
+            }
+            IconButton(onClick = { onAny(); onNext() }, modifier = Modifier.size(56.dp)) {
+                Icon(Icons.Default.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(36.dp))
+            }
+            IconButton(onClick = { onAny(); onCycleRepeat() }, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    if (repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
+                    contentDescription = "Repeat",
+                    tint = if (repeatMode != Player.REPEAT_MODE_OFF) C64Yellow else ModernText2
+                )
+            }
         }
-        IconButton(onClick = { onAny(); onCycleRepeat() }) {
-            Icon(
-                if (repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                contentDescription = "Repeat Mode",
-                tint = if (repeatMode != Player.REPEAT_MODE_OFF) C64Yellow else Color(0xFFE6E6E6)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 28.dp, vertical = 12.dp)
+        ) {
+            val total = if (durationMs > 0) durationMs else maxOf(positionMs, 1000L)
+            Text(formatTime(positionMs), fontSize = 12.sp, color = ModernText2)
+            Slider(
+                value = (positionMs.toFloat() / total).coerceIn(0f, 1f),
+                onValueChange = { onAny(); onSeek((it * total).toLong()) },
+                colors = SliderDefaults.colors(thumbColor = C64Yellow, activeTrackColor = C64Yellow, inactiveTrackColor = ModernTrack),
+                modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
             )
+            Text(if (durationMs > 0) formatTime(durationMs) else "—", fontSize = 12.sp, color = ModernText2)
         }
     }
 }
@@ -282,75 +328,49 @@ private fun timeText(positionMs: Long, durationMs: Long) =
 // ---------------------------------------------------------------- 1: picture or song info
 
 @Composable
-private fun PictureMode(track: PlayableTrack?, details: ActiveSongDetails, positionMs: Long, durationMs: Long) {
+private fun PictureMode(track: PlayableTrack?, details: ActiveSongDetails, positionMs: Long, durationMs: Long, titleCase: Boolean) {
     val tags = details.saxSong.tags
-    val title = tags["TI"] ?: track?.title ?: "SIDAMP"
-    val artist = tags["AR"] ?: track?.artist ?: ""
-    val square = details.squareArtBitmap
-
-    if (square != null) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp)
-        ) {
-            Image(
-                bitmap = square.asImageBitmap(),
-                contentDescription = "Song picture",
-                filterQuality = FilterQuality.None,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxHeight().aspectRatio(1f)
-            )
-            Spacer(Modifier.width(40.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(title.uppercase(), fontFamily = C64MonoFontFamily, fontSize = 28.sp, lineHeight = 34.sp,
-                    color = C64Yellow, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                if (artist.isNotBlank()) {
-                    Text(artist.uppercase(), fontFamily = C64MonoFontFamily, fontSize = 17.sp, color = Color.White,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                val extra = listOfNotNull(tags["YR"], tags["AN"]?.let { "SID BY $it" }).joinToString("\n")
-                if (extra.isNotBlank()) {
-                    Text(extra.uppercase(), fontFamily = C64MonoFontFamily, fontSize = 13.sp, lineHeight = 20.sp, color = C64LightGrey)
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(timeText(positionMs, durationMs), fontFamily = C64MonoFontFamily, fontSize = 14.sp, color = TimeGrey)
-            }
-        }
-    } else {
-        // No picture: the song's info, centered.
-        val rows = listOf("AL" to "ALBUM", "TK" to "TRACK", "YR" to "YEAR", "GN" to "GENRE", "CO" to "COMPOSER", "AN" to "SIDRANGED BY")
-            .mapNotNull { (code, label) -> tags[code]?.takeIf { it.isNotBlank() }?.let { label to it } }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(title.uppercase(), fontFamily = C64MonoFontFamily, fontSize = 30.sp, color = C64Yellow,
-                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val title = DisplayNames.show(tags["TI"] ?: track?.title ?: "SIDAmp", titleCase)
+    val artist = DisplayNames.show(tags["AR"] ?: track?.artist ?: "", titleCase)
+    // The song's picture (crop-byte square), or its generated C64-style cover.
+    val art = details.squareArtBitmap ?: details.coverBitmap
+    val parts = details.saxSong.declaredParts
+    val meta = listOfNotNull(
+        listOfNotNull(tags["AL"]?.let { DisplayNames.show(it, titleCase) }, tags["YR"]).joinToString(" · ").ifBlank { null },
+        tags["AN"]?.let { "SID by ${DisplayNames.show(it, titleCase)}" },
+        if (parts >= 2) "Stereo · $parts SIDs" else "Mono · 1 SID"
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxSize().background(LandscapeBg).padding(horizontal = 48.dp, vertical = 28.dp)
+    ) {
+        Image(
+            bitmap = art.asImageBitmap(),
+            contentDescription = "Song picture",
+            filterQuality = FilterQuality.None,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxHeight().aspectRatio(1f).clip(RoundedCornerShape(12.dp))
+        )
+        Spacer(Modifier.width(44.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (artist.isNotBlank()) {
-                Spacer(Modifier.height(12.dp))
-                Text(artist.uppercase(), fontFamily = C64MonoFontFamily, fontSize = 16.sp, color = Color.White, textAlign = TextAlign.Center)
+                Text(artist, fontSize = 19.sp, color = ModernText2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
             }
-            if (rows.isNotEmpty()) {
-                Spacer(Modifier.height(24.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        rows.forEach { Text(it.first, fontFamily = C64MonoFontFamily, fontSize = 12.sp, color = InfoLabel) }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        rows.forEach {
-                            Text(it.second.uppercase(), fontFamily = C64MonoFontFamily, fontSize = 12.sp, color = C64LightGrey,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
+            Text(meta.joinToString("\n"), fontSize = 14.sp, lineHeight = 21.sp, color = ModernText3, modifier = Modifier.padding(top = 14.dp))
+            val frac = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+            Box(Modifier.padding(top = 26.dp).fillMaxWidth(0.8f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(ModernTrack)) {
+                Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(C64Yellow))
             }
-            Spacer(Modifier.height(22.dp))
-            Text(timeText(positionMs, durationMs), fontFamily = C64MonoFontFamily, fontSize = 12.sp, color = TimeGrey)
+            Row(Modifier.fillMaxWidth(0.8f).padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatTime(positionMs), fontSize = 12.sp, color = ModernText2)
+                Text(if (durationMs > 0) formatTime(durationMs) else "—", fontSize = 12.sp, color = ModernText2)
+            }
         }
     }
 }
 
+private val LandscapeBg = Color(0xFF12131C)
 
 // ---------------------------------------------------------------- 2: the .MUS title card
 
