@@ -104,8 +104,13 @@ object PetsciiDecoder {
     }
 
     /**
-     * Matches SIDAmp ui.s `credit`: decodes up to 7 lines of .MUS/.STR PETSCII credits (default White = 1,
-     * max 38 visible cells per row, centered on a 40-column grid).
+     * Decodes a .MUS/.STR title card by printing it onto a virtual C64 screen, exactly as the C64
+     * does: 40 x 25 cells, the cursor moving with CR, CRSR right/left/up/down, HOME, CLR and DEL, color
+     * codes and RVS ON/OFF, and a 40-character line wrapping by itself. Cursor-right skips a cell
+     * without erasing it, which many hand-made cards use for spacing, so the text must never be
+     * treated as a list of lines. The result is cropped to the cells actually used (the same columns
+     * for every row, so the art keeps its alignment) and returned one row per line, one character per
+     * cell (a plain space = empty cell).
      */
     fun decodeMusCredits(musBytes: ByteArray): List<WdsLyricLine> {
         if (musBytes.size < 8) return emptyList()
@@ -115,38 +120,83 @@ object PetsciiDecoder {
         val textOffset = 8 + l1 + l2 + l3
         if (textOffset >= musBytes.size) return emptyList()
 
-        val creditBytes = musBytes.copyOfRange(textOffset, musBytes.size)
-        val rawRows = mutableListOf<ByteArray>()
-        var start = 0
-        for (p in creditBytes.indices) {
-            val b = creditBytes[p].toInt() and 0xFF
-            if (b == 0) {
-                if (p > start) rawRows.add(creditBytes.copyOfRange(start, p))
-                break
-            }
-            if (b == 13) {
-                rawRows.add(creditBytes.copyOfRange(start, p))
-                start = p + 1
-                if (rawRows.size >= 7) break
-            }
+        val cols = 40
+        val maxRows = 25
+        val screenCode = Array(maxRows) { IntArray(cols) { -1 } } // -1 = never printed (empty)
+        val color = Array(maxRows) { IntArray(cols) { 1 } }
+        val modern = Array(maxRows) { CharArray(cols) { ' ' } }
+        var row = 0
+        var col = 0
+        var curColor = 1 // ui.s: White at card start
+        var reverse = false
+
+        fun clearScreen() {
+            for (r in 0 until maxRows) { screenCode[r].fill(-1); modern[r].fill(' ') }
         }
-        // Trim trailing completely empty CR lines while keeping intentional spacer lines inside the card
-        while (rawRows.isNotEmpty() && rawRows.last().isEmpty()) {
-            rawRows.removeAt(rawRows.lastIndex)
+
+        for (p in textOffset until musBytes.size) {
+            val b = musBytes[p].toInt() and 0xFF
+            if (b == 0) break
+            val colorCode = COLOR_CODES[b]
+            if (colorCode != null) { curColor = colorCode; continue }
+            when (b) {
+                13, 141 -> { row++; col = 0; reverse = false }     // RETURN / SHIFT-RETURN
+                18 -> reverse = true                              // RVS ON
+                146 -> reverse = false                            // RVS OFF
+                29 -> { col++; if (col >= cols) { col = 0; row++ } } // CRSR RIGHT: skip, don't erase
+                157 -> { if (col > 0) col-- else if (row > 0) { row--; col = cols - 1 } } // CRSR LEFT
+                17 -> row++                                       // CRSR DOWN
+                145 -> if (row > 0) row--                         // CRSR UP
+                19 -> { row = 0; col = 0 }                        // HOME
+                147 -> { clearScreen(); row = 0; col = 0 }        // CLR
+                20 -> {                                           // DEL: step back and blank the cell
+                    if (col > 0) col-- else if (row > 0) { row--; col = cols - 1 }
+                    if (row < maxRows) { screenCode[row][col] = -1; modern[row][col] = ' ' }
+                }
+                else -> {
+                    if (isControlCode(b)) continue               // other control codes: no effect
+                    if (row >= maxRows) break
+                    val sc = petsciiToUpperScreenCode(b)
+                    screenCode[row][col] = if (reverse) (sc or 0x80) else sc
+                    color[row][col] = curColor
+                    modern[row][col] = mapModernChar(b, true)
+                    col++
+                    if (col >= cols) { col = 0; row++ }           // a full line wraps by itself
+                }
+            }
+            if (row >= maxRows) break
         }
-        return rawRows.mapIndexed { idx, rowBytes ->
-            decodeStyledLine(
-                bytes = rowBytes,
+
+        // Crop to the cells in use. A plain (non-reverse) space shows nothing, so it doesn't count.
+        fun visible(r: Int, c: Int) = screenCode[r][c].let { it >= 0 && it != 0x20 }
+        val usedRows = (0 until maxRows).filter { r -> (0 until cols).any { c -> visible(r, c) } }
+        if (usedRows.isEmpty()) return emptyList()
+        val firstRow = usedRows.first()
+        val lastRow = usedRows.last()
+        val firstCol = (0 until cols).first { c -> (firstRow..lastRow).any { r -> visible(r, c) } }
+        val lastCol = (0 until cols).last { c -> (firstRow..lastRow).any { r -> visible(r, c) } }
+
+        return (firstRow..lastRow).mapIndexed { idx, r ->
+            val spans = mutableListOf<ColoredSpan>()
+            val c64Line = StringBuilder()
+            for (c in firstCol..lastCol) {
+                val sc = screenCode[r][c]
+                val ch = if (sc < 0) ' ' else (PUA_UPPER_BASE + sc).toChar()
+                val clr = color[r][c]
+                val last = spans.lastOrNull()
+                if (last != null && last.c64ColorIndex == clr) {
+                    spans[spans.lastIndex] = last.copy(c64Text = last.c64Text + ch, modernText = last.modernText + modern[r][c])
+                } else {
+                    spans.add(ColoredSpan(ch.toString(), modern[r][c].toString(), clr, sc >= 0x80))
+                }
+                c64Line.append(ch)
+            }
+            WdsLyricLine(
                 index = idx,
-                defaultColor = 1, // ui.s: lda #1 ($0286 = White at card start)
-                stripOuterQuotes = false,
-                upperCaseSet = true,
-                // The card is Sidplayer's 32-column text window: rows are laid out with spaces and
-                // must stay left-aligned to each other. Centering each row on its own shifts rows
-                // whose trailing spaces were left off, breaking big PETSCII letters apart. The
-                // window as a whole is centered when drawn (PetsciiCardRenderer).
-                centerTo40Cols = false,
-                maxCols = 40
+                spans = spans,
+                c64FullLine = c64Line.toString(),
+                plainText = String(modern[r], firstCol, lastCol - firstCol + 1),
+                hasOwnReverse = (firstCol..lastCol).any { c -> screenCode[r][c] >= 0x80 }
             )
         }
     }
