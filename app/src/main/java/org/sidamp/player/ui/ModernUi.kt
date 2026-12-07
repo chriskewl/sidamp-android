@@ -567,7 +567,7 @@ private fun MiniPlayer(
             TrackThumb(repository, track, 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(shownName(track.title, config), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(shownName(track.title, config), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(shownName(track.artist, config), fontSize = 12.sp, color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             RoundIconButton(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Pause" else "Play", onClick = onPlayPause)
@@ -689,7 +689,7 @@ internal fun ModernNowPlaying(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 14.dp)) {
             Column(Modifier.weight(1f).clickable(role = Role.Button) { onOpenSheet(SheetTab.INFO) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Song info", tint = Color.White, modifier = Modifier.size(22.dp))
                 }
                 if (artist.isNotBlank()) Text(artist, fontSize = 15.sp, color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -829,7 +829,7 @@ internal fun PlayerSheet(
                         TrackThumb(repository, currentTrack, 44.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(shownName(currentTrack.title, config), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(shownName(currentTrack.title, config), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(shownName(currentTrack.artist, config), fontSize = 13.sp, color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         RoundIconButton(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Pause" else "Play", onClick = onPlayPause)
@@ -1090,7 +1090,7 @@ private fun SwitchRow(label: String, note: String, checked: Boolean, onChange: (
 
 @Composable
 private fun PickerTitle(title: String, note: String) {
-    Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
+    Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
     Text(note, fontSize = 13.sp, color = ModernText2, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp))
 }
 
@@ -1102,7 +1102,7 @@ private fun RadioLine(title: String, note: String, selected: Boolean, onClick: (
     ) {
         RadioButton(selected = selected, onClick = onClick, colors = RadioButtonDefaults.colors(selectedColor = C64Yellow))
         Column(Modifier.padding(top = 10.dp)) {
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text(note, fontSize = 13.sp, color = ModernText2)
         }
     }

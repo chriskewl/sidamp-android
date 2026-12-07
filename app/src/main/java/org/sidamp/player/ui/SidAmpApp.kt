@@ -9,6 +9,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.text.font.FontSynthesis
 import org.sidamp.player.settings.AppTheme
 import androidx.compose.foundation.Canvas
@@ -168,7 +169,8 @@ fun SidAmpApp(
 ) {
     val config by repository.config.collectAsState()
     val retro = config.appTheme == AppTheme.RETRO
-    CompositionLocalProvider(LocalUiStyle provides UiStyle(retro)) {
+    // White is the default text color everywhere (otherwise Text with no color falls back to black).
+    CompositionLocalProvider(LocalUiStyle provides UiStyle(retro), LocalContentColor provides Color.White) {
         if (retro) {
             ProvideTextStyle(LocalTextStyle.current.copy(fontFamily = C64MonoFontFamily, fontSynthesis = FontSynthesis.None)) {
                 SidAmpAppContent(repository, controller, onPickFolder, onPickFile)
