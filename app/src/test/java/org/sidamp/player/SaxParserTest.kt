@@ -133,4 +133,30 @@ class SaxParserTest {
             assertEquals(60_000L, SaxParser.parse(raw).getOrThrow().durationMs())
         }
     }
+
+    @Test
+    fun pictureSectionsCarryACropByteAndOldLayoutIsSkipped() {
+        val head = byteArrayOf(0x53, 0x41, 0x58, 0x01, 0x01, 0x06)
+        val part = sec("PT", byteArrayOf(1) + minimalMus())
+        val koala = ByteArray(10003)
+        // New layout: type, crop, picture.
+        val withCrop = head + part + sec("PI", byteArrayOf(1, 2) + koala) + sec("EN", ByteArray(0))
+        val pic = SaxParser.parse(withCrop).getOrThrow().picture
+        assertNotNull(pic)
+        assertEquals(1, pic!!.type)
+        assertEquals(2, pic.crop)
+        assertEquals(10003, pic.data.size)
+        // Old layout (no crop byte) is the wrong size: skipped, and the song still plays.
+        val old = head + part + sec("PI", byteArrayOf(1) + koala) + sec("EN", ByteArray(0))
+        val song = SaxParser.parse(old).getOrThrow()
+        assertEquals(null, song.picture)
+        assertTrue(song.parts.containsKey(1))
+        // PU: C64U picture, 128 = 49,152 bytes, 129 = plus a 48-byte palette.
+        val pu = head + part + sec("PU", byteArrayOf(0x81.toByte(), 0) + ByteArray(49152 + 48)) + sec("EN", ByteArray(0))
+        val enhanced = SaxParser.parse(pu).getOrThrow().enhancedPicture
+        assertNotNull(enhanced)
+        assertEquals(129, enhanced!!.type)
+        val badPu = head + part + sec("PU", byteArrayOf(0x80.toByte(), 0) + ByteArray(100)) + sec("EN", ByteArray(0))
+        assertEquals(null, SaxParser.parse(badPu).getOrThrow().enhancedPicture)
+    }
 }

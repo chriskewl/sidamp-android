@@ -41,13 +41,59 @@ object C64ArtRenderer {
         }.getOrDefault(Typeface.MONOSPACE).also { cachedC64Typeface = it }
     }
 
-    fun decodeSaxPicture(pic: SaxPicture): Bitmap? = when (pic.type) {
-        1 -> decodeKoala(pic.data)
-        2 -> decodeDoodle(pic.data)
+    /** The whole picture, framed in a 640x640 black square (portrait player). */
+    fun decodeSaxPicture(pic: SaxPicture): Bitmap? = decodeRaw(pic)?.let { frameIntoSquare(it) }
+
+    /**
+     * Square album art taken where the picture's crop byte says (0 middle, 1 left, 2 right), scaled up
+     * with sharp pixels: a 200x200 square of a Koala/Doodle (x3 = 600), a 256x256 square of a C64U picture
+     * (x2 = 512).
+     */
+    fun squareArt(pic: SaxPicture): Bitmap? {
+        val raw = decodeRaw(pic) ?: return null
+        val side = raw.height.coerceAtMost(raw.width)
+        val left = when (pic.crop) {
+            1 -> 0
+            2 -> raw.width - side
+            else -> (raw.width - side) / 2
+        }
+        val square = Bitmap.createBitmap(raw, left, 0, side, side)
+        val scale = if (side >= 256) 2 else 3
+        return Bitmap.createScaledBitmap(square, side * scale, side * scale, false)
+    }
+
+    /** The picture at its own size: 320x200 for Koala/Doodle, 384x256 for a C64U picture. */
+    fun decodeRaw(pic: SaxPicture): Bitmap? = when (pic.type) {
+        SaxPicture.KOALA -> decodeKoala(pic.data)
+        SaxPicture.DOODLE -> decodeDoodle(pic.data)
+        SaxPicture.C64U_FULL, SaxPicture.C64U_FULL_PALETTE -> decodeC64uFull(pic.data, pic.type == SaxPicture.C64U_FULL_PALETTE)
         else -> null
     }
 
-    fun decodeKoala(data: ByteArray): Bitmap? {
+    /**
+     * PU type 128/129: 384x256, 4 bits a pixel, rows top to bottom. ASSUMED until the spec says: the high
+     * nibble is the left pixel; type 129's 48-byte palette follows the pixels as 16 x (R, G, B); type 128
+     * uses the C64 palette.
+     */
+    private fun decodeC64uFull(data: ByteArray, ownPalette: Boolean): Bitmap? {
+        val pixelBytes = SaxPicture.C64U_PIXELS_SIZE
+        if (data.size != pixelBytes + if (ownPalette) SaxPicture.C64U_PALETTE_SIZE else 0) return null
+        val palette = if (ownPalette) IntArray(16) { i ->
+            val r = data[pixelBytes + i * 3].toInt() and 0xFF
+            val g = data[pixelBytes + i * 3 + 1].toInt() and 0xFF
+            val b = data[pixelBytes + i * 3 + 2].toInt() and 0xFF
+            (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        } else C64_PALETTE
+        val pixels = IntArray(384 * 256)
+        for (i in 0 until pixelBytes) {
+            val v = data[i].toInt() and 0xFF
+            pixels[i * 2] = palette[v ushr 4]
+            pixels[i * 2 + 1] = palette[v and 0x0F]
+        }
+        return Bitmap.createBitmap(pixels, 384, 256, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun decodeKoala(data: ByteArray): Bitmap? {
         if (data.size != 10003) return null
         val bgColor = C64_PALETTE[data[10002].toInt() and 0x0F]
         val pixels = IntArray(320 * 200)
@@ -77,11 +123,10 @@ object C64ArtRenderer {
                 }
             }
         }
-        val raw = Bitmap.createBitmap(pixels, 320, 200, Bitmap.Config.ARGB_8888)
-        return frameIntoSquare(raw)
+        return Bitmap.createBitmap(pixels, 320, 200, Bitmap.Config.ARGB_8888)
     }
 
-    fun decodeDoodle(data: ByteArray): Bitmap? {
+    private fun decodeDoodle(data: ByteArray): Bitmap? {
         if (data.size != 9218) return null
         val pixels = IntArray(320 * 200)
         for (cy in 0 until 25) {
@@ -100,8 +145,7 @@ object C64ArtRenderer {
                 }
             }
         }
-        val raw = Bitmap.createBitmap(pixels, 320, 200, Bitmap.Config.ARGB_8888)
-        return frameIntoSquare(raw)
+        return Bitmap.createBitmap(pixels, 320, 200, Bitmap.Config.ARGB_8888)
     }
 
     /**
@@ -200,12 +244,13 @@ object C64ArtRenderer {
         return out.toByteArray()
     }
 
-    private fun frameIntoSquare(raw320x200: Bitmap): Bitmap {
+    private fun frameIntoSquare(raw: Bitmap): Bitmap {
         val square = Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(square)
         canvas.drawColor(0xFF000000.toInt())
-        val scaled = Bitmap.createScaledBitmap(raw320x200, 640, 400, false)
-        canvas.drawBitmap(scaled, 0f, 120f, null)
+        val h = raw.height * 640 / raw.width // 320x200 -> 640x400, 384x256 -> 640x426
+        val scaled = Bitmap.createScaledBitmap(raw, 640, h, false)
+        canvas.drawBitmap(scaled, 0f, ((640 - h) / 2).toFloat(), null)
         return square
     }
 }

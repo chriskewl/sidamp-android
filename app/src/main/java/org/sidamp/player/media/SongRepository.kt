@@ -88,7 +88,10 @@ data class ActiveSongDetails(
     val parsedWds: ParsedWds?,
     val musCredits: List<WdsLyricLine>,
     val strCredits: List<WdsLyricLine>,
+    /** The song's picture, whole, framed in a square (PU if the song has one, else PI). */
     val pictureBitmap: Bitmap?,
+    /** Square album art from the same picture, taken where its crop byte says. */
+    val squareArtBitmap: Bitmap?,
     val coverBitmap: Bitmap,
     val coverPngBytes: ByteArray
 )
@@ -550,8 +553,10 @@ class SongRepository(val appContext: Context) {
         val musCredits = sax.parts[1]?.let { PetsciiDecoder.decodeMusCredits(it) } ?: emptyList()
         val strCredits = sax.parts[2]?.let { PetsciiDecoder.decodeMusCredits(it) } ?: emptyList()
         val parsedWds = PetsciiDecoder.parseWds(sax.wdsBytes)
-        val picBmp = sax.picture?.let { C64ArtRenderer.decodeSaxPicture(it) }
-        val coverBmp = picBmp ?: C64ArtRenderer.renderFallbackTitleCard(
+        val bestPic = bestPicture(sax)
+        val picBmp = bestPic?.let { C64ArtRenderer.decodeSaxPicture(it) }
+        val squareBmp = bestPic?.let { C64ArtRenderer.squareArt(it) }
+        val coverBmp = squareBmp ?: C64ArtRenderer.renderFallbackTitleCard(
             context = appContext,
             title = sax.tags["TI"] ?: track.title,
             artist = sax.tags["AR"] ?: track.artist,
@@ -567,10 +572,15 @@ class SongRepository(val appContext: Context) {
             musCredits = musCredits,
             strCredits = strCredits,
             pictureBitmap = picBmp,
+            squareArtBitmap = squareBmp,
             coverBitmap = coverBmp,
             coverPngBytes = png
         ).also { _activeDetails.value = it }
     }
+
+    /** Spec order for Android: (online cover, not built yet), else the C64U picture (PU), else PI. */
+    private fun bestPicture(sax: SaxSong) =
+        sax.enhancedPicture?.takeIf { C64ArtRenderer.decodeRaw(it) != null } ?: sax.picture
 
     fun getOrGenerateArtworkPng(trackId: String): ByteArray? {
         artMemoryCache[trackId]?.let { return it }
@@ -579,7 +589,7 @@ class SongRepository(val appContext: Context) {
             runBlocking(Dispatchers.IO) {
                 val sax = track.loader()
                 val musCredits = sax.parts[1]?.let { PetsciiDecoder.decodeMusCredits(it) } ?: emptyList()
-                val bmp = sax.picture?.let { C64ArtRenderer.decodeSaxPicture(it) }
+                val bmp = bestPicture(sax)?.let { C64ArtRenderer.squareArt(it) }
                     ?: C64ArtRenderer.renderFallbackTitleCard(
                         context = appContext,
                         title = sax.tags["TI"] ?: track.title,

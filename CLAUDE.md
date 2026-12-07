@@ -25,9 +25,11 @@ Use American spelling everywhere, on-screen text included.
   updates from "SIDAmp .SAX File Format Spec"). Header `SAX`, format 1, minimum reader 1, header size 6; then sections of 2 letters + 2-byte
   length + value, ending with `EN`. `PT` parts 1-8 = .MUS, .STR, .SA3-.SA8 (each byte for byte, load address
   included). `FL` bits 0-2 = parts - 1, bits 3-4 = video (01 PAL, 10 NTSC), bit 5 = has lyrics. `WD` = the
-  .WDS. `PI` = picture: type 1 Koala (10,003 bytes), type 2 Doodle (9,218); 3-127 reserved; 128-255 reserved for
-  C64U full-screen pictures (128/129 = 384x256, 4 bits a pixel, without/with a 16-color palette: proposed, not
-  in the spec yet). `MX` = one byte per part (0 default, 1 left, 2 right, 3 center; the app honors it).
+  .WDS. `PI` = picture: type byte (1 Koala 10,003 bytes, 2 Doodle 9,218), then a **crop byte** (square album
+  art: 0 middle, 1 left, 2 right), then the file. Files from before the crop byte are skipped (re-save them).
+  `PU` = C64U picture (proposal): type 128/129 (384x256, 4 bits a pixel, +48-byte palette for 129), crop byte,
+  pixels. Android uses PU, else PI, for art; the PU pixel layout (nibble order, palette order) is assumed in
+  `C64ArtRenderer.decodeC64uFull` until the spec says. `MX` = one byte per part (0 default, 1 left, 2 right, 3 center; the app honors it).
   Tags (TI AR AL YR RD GN BP CO LY AN SY TK) are ASCII, up to 64 bytes. Skip unknown sections;
   refuse an unknown section whose first letter has bit 7 set; never drop unknown sections when rewriting.
 - **Library, disk images and .SID:** follow `docs/LIBRARY-AND-SID.md` (shared with SIDAmp Desktop: folders,
@@ -64,9 +66,9 @@ Use American spelling everywhere, on-screen text included.
 
 ## Pictures and Android Auto
 - Koala/Doodle are 160x200 double-wide pixels (320x200 on screen). Scale with sharp pixels (nearest neighbor).
-- For square album art (Android Auto wants it square, ~512x512 or more): pad a type 1/2 picture to a square;
-  a future "square cover" type would keep the art in the middle 100 Koala columns (200x200 on screen) - crop
-  columns 30-129, double each pixel's width. Not in the spec yet.
+- Square album art (Android Auto, lock screen, landscape picture mode) is the picture's crop byte square:
+  200x200 screen pixels of a Koala/Doodle (Koala columns 30-129 middle, 0-99 left, 60-159 right) scaled x3,
+  or 256x256 of a PU picture scaled x2. The portrait player shows the whole picture.
 
 ## Test files (ask Chris for them) and what they must do
 - `ROLLCALL8.SAX` (in `test-songs/`, attached to test releases, and built into debug builds as the third song via

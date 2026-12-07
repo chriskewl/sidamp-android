@@ -3,7 +3,22 @@ package org.sidamp.player.format
 /** FL video bits. Information only: timing is 60 player calls a second on both. */
 enum class VideoClock { UNKNOWN, PAL, NTSC }
 
-data class SaxPicture(val type: Int, val data: ByteArray)
+/**
+ * A picture section: PI (type 1 Koala, 2 Doodle) or PU (C64U: 128 full screen, 129 with its own palette).
+ * [crop] says where square album art comes from: 0 middle (default), 1 left, 2 right; others = middle.
+ */
+data class SaxPicture(val type: Int, val crop: Int, val data: ByteArray) {
+    companion object {
+        const val KOALA = 1
+        const val DOODLE = 2
+        const val C64U_FULL = 128
+        const val C64U_FULL_PALETTE = 129
+        const val KOALA_SIZE = 10003
+        const val DOODLE_SIZE = 9218
+        const val C64U_PIXELS_SIZE = 384 * 256 / 2 // 4 bits a pixel
+        const val C64U_PALETTE_SIZE = 48 // 16 colors x R, G, B
+    }
+}
 
 enum class PartMix { LEFT, RIGHT, CENTER }
 
@@ -19,9 +34,12 @@ data class SaxSong(
     val writer: String?,
     val parts: Map<Int, ByteArray>,
     val wdsBytes: ByteArray?,
+    /** PI: the classic picture every C64 can show. */
     val picture: SaxPicture?,
     /** MX section: one byte per music part, in part order (0 default, 1 left, 2 right, 3 center). */
-    val mixBytes: ByteArray? = null
+    val mixBytes: ByteArray? = null,
+    /** PU: the C64U enhanced picture (proposal, 2026-12-06). Android prefers it over PI. */
+    val enhancedPicture: SaxPicture? = null
 ) {
     /**
      * Where a part (1-8) plays, per MX. A missing byte, 0, or an unknown value falls back to the
@@ -93,6 +111,7 @@ object SaxParser {
         val parts = sortedMapOf<Int, ByteArray>()
         var wds: ByteArray? = null
         var pic: SaxPicture? = null
+        var picU: SaxPicture? = null
         var mix: ByteArray? = null
         val seenTypes = mutableSetOf<String>()
 
@@ -109,7 +128,7 @@ object SaxParser {
             if (type == "EN") break
             // No format-1 type has bit 7 set, so a reader-1 player refuses every such section.
             if (mustUnderstand) error("NEEDS NEWER SIDAMP (unknown section " + String.format("%02X%02X", b0, b1) + ")")
-            if (metadataOnly && (type == "PT" || type == "WD" || type == "PI")) break
+            if (metadataOnly && (type == "PT" || type == "WD" || type == "PI" || type == "PU")) break
 
             val safeEnd = (pos + len).coerceAtMost(bytes.size)
             val slice = bytes.copyOfRange(pos, safeEnd)
@@ -144,12 +163,22 @@ object SaxParser {
                 type == "WD" -> if (seenTypes.add("WD")) {
                     wds = slice
                 }
-                type == "PI" -> if (seenTypes.add("PI") && slice.isNotEmpty() && !truncated) {
+                // PI and PU: type byte, crop byte, then the picture. A picture of the wrong size (including
+                // files saved before the crop byte existed) is skipped, as the spec says.
+                type == "PI" -> if (seenTypes.add("PI") && slice.size >= 2 && !truncated) {
                     val picType = slice[0].toInt() and 0xFF
-                    val payload = slice.copyOfRange(1, slice.size)
-                    val valid = (picType == 1 && payload.size == 10003) ||
-                        (picType == 2 && payload.size == 9218)
-                    if (valid) pic = SaxPicture(picType, payload)
+                    val payload = slice.copyOfRange(2, slice.size)
+                    val valid = (picType == SaxPicture.KOALA && payload.size == SaxPicture.KOALA_SIZE) ||
+                        (picType == SaxPicture.DOODLE && payload.size == SaxPicture.DOODLE_SIZE)
+                    if (valid) pic = SaxPicture(picType, slice[1].toInt() and 0xFF, payload)
+                }
+                type == "PU" -> if (seenTypes.add("PU") && slice.size >= 2 && !truncated) {
+                    val picType = slice[0].toInt() and 0xFF
+                    val payload = slice.copyOfRange(2, slice.size)
+                    val valid = (picType == SaxPicture.C64U_FULL && payload.size == SaxPicture.C64U_PIXELS_SIZE) ||
+                        (picType == SaxPicture.C64U_FULL_PALETTE &&
+                            payload.size == SaxPicture.C64U_PIXELS_SIZE + SaxPicture.C64U_PALETTE_SIZE)
+                    if (valid) picU = SaxPicture(picType, slice[1].toInt() and 0xFF, payload)
                 }
                 else -> Unit // unknown, not must-understand: skip it
             }
@@ -182,7 +211,8 @@ object SaxParser {
             parts = parts,
             wdsBytes = wds,
             picture = pic,
-            mixBytes = mix
+            mixBytes = mix,
+            enhancedPicture = picU
         )
     }
 

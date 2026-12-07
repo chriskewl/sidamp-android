@@ -286,7 +286,7 @@ private fun PictureMode(track: PlayableTrack?, details: ActiveSongDetails, posit
     val tags = details.saxSong.tags
     val title = tags["TI"] ?: track?.title ?: "SIDAMP"
     val artist = tags["AR"] ?: track?.artist ?: ""
-    val square = remember(details.pictureBitmap) { details.pictureBitmap?.let { squareCoverCrop(it) } }
+    val square = details.squareArtBitmap
 
     if (square != null) {
         Row(
@@ -351,33 +351,6 @@ private fun PictureMode(track: PlayableTrack?, details: ActiveSongDetails, posit
     }
 }
 
-/**
- * Square crop of a Koala/Doodle: 100 Koala columns (the picture's full height), centered on the
- * art itself rather than the middle of the screen, so a figure near one edge stays whole.
- * The source is the app's 640x640 picture: the 320x200 C64 image scaled 2x at rows 120-519.
- */
-internal fun squareCoverCrop(framed: Bitmap): Bitmap {
-    val top = 120
-    val side = 400
-    val w = framed.width
-    if (framed.height < top + side || w < side) return framed
-    // Background = the most common of the art band's four corners.
-    val corners = listOf(framed.getPixel(0, top), framed.getPixel(w - 1, top),
-        framed.getPixel(0, top + side - 1), framed.getPixel(w - 1, top + side - 1))
-    val bg = corners.groupingBy { it }.eachCount().maxByOrNull { it.value }!!.key
-    var first = -1
-    var last = -1
-    for (x in 0 until w step 2) {
-        var hasArt = false
-        for (y in top until top + side step 4) {
-            if (framed.getPixel(x, y) != bg) { hasArt = true; break }
-        }
-        if (hasArt) { if (first < 0) first = x; last = x }
-    }
-    val center = if (first < 0) w / 2 else (first + last) / 2
-    val left = (center - side / 2).coerceIn(0, w - side)
-    return Bitmap.createBitmap(framed, left, top, side, side)
-}
 
 // ---------------------------------------------------------------- 2: the .MUS title card
 

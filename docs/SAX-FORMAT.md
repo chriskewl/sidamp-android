@@ -55,7 +55,7 @@ PT part 1 is the only required section; everything else is optional.
 | WD | The .WDS file, byte for byte | Lyrics; extended words (graphics cells appended) are stored as they are |
 | LN | 3 bytes: song length in player ticks | Written by Studio, read by SIDAmp for the time bar (no SONGTIME file needed) |
 | ME | 3 bytes: music end in player ticks | Where the last note finishes; SIDAmp's GAPLESS ends the song here |
-| PI | 1 byte picture type, then the picture file byte for byte | Type 1: Koala, 10003 bytes, loads at $6000. Type 2: Doodle, 9218 bytes, loads at $5C00. Types 3-127 reserved for other stock pictures, 128-255 for C64U-only pictures (full-screen, borderless). A reader skips a type it doesn't know |
+| PI | 1 byte picture type, 1 crop byte, then the picture file byte for byte | Type 1: Koala, 10003 bytes, loads at $6000. Type 2: Doodle, 9218 bytes, loads at $5C00. Types 3-255 reserved for other stock pictures. C64U pictures go in PU (see Pictures and album art). A reader skips a type it doesn't know |
 | WR | Text: what wrote the file | e.g. "SIDAMP STUDIO V1.00", "SAXTOOL 1.1" |
 | MX | 1 byte per music part, in part order: 0 default, 1 left, 2 right, 3 center | How the song wants its parts mixed. All parts center = a mono mix of a stereo (or 8-part) song. Without MX, or for a part with no byte or 0, the default applies: odd parts left, even parts right. For players that mix in software (Android, Desktop); on the C64 the hardware decides which speaker each SID feeds, so SIDAmp may only show it. (Added 2026-12-06.) |
 | EN | Nothing (length 0) | End of the file |
@@ -78,6 +78,22 @@ PT part 1 is the only required section; everything else is optional.
 | SY | Synced by (who timed the lyrics) | TXXX "SYNCED BY" |
 
 A player tick is one call of the music player. Sidplayer runs the music on its own CIA timer, not on the video frame, so the player is called 60 times a second on both PAL and NTSC. Three bytes cover over 3 days of playing time. A PC tool gets seconds by dividing by 60. (Revised 2026-12-06: the first draft said 50 a second on PAL.)
+
+## Pictures and album art (proposal, not final)
+
+A .SAX can carry two pictures, one per kind, each in its own section: PI for every C64 and PU for the C64U. A reader skips the kind it can't show without opening it. (Proposed 2026-12-06.)
+
+- **Crop byte (album art):** the byte after the type says where players that show square art take the square from: 0 = middle (default), 1 = left, 2 = right; other values reserved. Files made before 1.0 that have no crop byte are re-saved with the tools; no reader handles the old layout. On a Koala the square is 200 x 200 on screen (100 Koala pixels across); a centered square leaves 60 screen pixels on each side.
+- **Order:** the pictures go last, as WD, PI, PU, EN. The C64 reads only what it needs and closes the file: a stock C64 stops after PI, a C64U after PU. Big pictures never cross the serial bus for a machine that can't show them.
+
+| Section | Holds | Size | Shown by |
+| --- | --- | --- | --- |
+| PI | Classic picture: type byte (1 Koala, 2 Doodle), crop byte, then the picture file byte for byte | Koala 10,003 bytes, Doodle 9,218 | Every C64; Android and Desktop as a fallback |
+| PU | C64U enhanced picture: type byte (128 full screen, 129 full screen plus its own 16-color palette), crop byte, then the picture | 384 x 256, 4 bits a pixel: 49,152 bytes, plus 48 bytes of palette for type 129 | SIDAmp C64U edition; Android and Desktop as a fallback |
+
+- **Which picture a player uses:** Android and Desktop use an online cover if the user allows lookups (MusicBrainz / CoverArt Archive from the TI and AR tags), else a crop of PU, else a crop of PI. The SIDAmp C64U edition uses PU, else PI. A stock C64 uses PI only.
+- **No modern image section (JPG/PNG).** Most CGSC songs are covers of commercial songs, so their real album art is copyrighted and should not travel inside the file. Art drawn for the C64 is new work. Android and Desktop can fetch real covers at play time instead. Readers already skip unknown sections, so a cover section can still be added in a later format version.
+- **Keeping pictures:** any writer that saves a .SAX copies PI and PU through unchanged. Adding or changing pictures belongs in the Desktop tool.
 
 ## Compatibility and versioning
 
