@@ -28,6 +28,8 @@ import org.sidamp.player.format.VideoClock
 import org.sidamp.player.format.WdsLyricLine
 import org.sidamp.player.settings.PlayerPreferences
 import org.sidamp.player.settings.SidAmpConfig
+import org.sidamp.player.settings.SongNameStyle
+import org.sidamp.player.format.DisplayNames
 import java.util.concurrent.ConcurrentHashMap
 
 data class PlayableTrack(
@@ -49,20 +51,28 @@ data class PlayableTrack(
         artworkPng: ByteArray? = null,
         isFavorite: Boolean = false
     ): MediaItem {
+        val shownTitle = DisplayNames.show(title, titleCaseNames)
+        val shownArtist = DisplayNames.show(artist, titleCaseNames).ifBlank { "Commodore Sidplayer" }
+        val sids = if (declaredParts >= 2) "$declaredParts SID · Stereo" else "1 SID"
+        // Lists in the car show the subtitle: artist, then SIDs (and a star for favorites).
         val subtitle = buildString {
-            append(if (declaredParts >= 2) "${declaredParts}x SID Stereo" else "Mono SID")
-            if (hasLyrics) append(" • +WORDS")
-            if (isFavorite) append(" • ★")
+            append(shownArtist)
+            append(" · ").append(sids)
+            if (hasLyrics) append(" · Lyrics")
+            if (isFavorite) append(" · ★")
         }
         val artUri = SidArtContentProvider.buildArtworkUri(packageName, id)
         val metaBuilder = MediaMetadata.Builder()
-            .setTitle(title)
-            .setArtist(artist.ifBlank { "Commodore Sidplayer" })
-            .setAlbumTitle(album.ifBlank { folderLabel })
+            .setTitle(shownTitle)
+            .setDisplayTitle(shownTitle)
+            .setArtist(shownArtist)
+            // Now Playing's third line: SIDs, then the album or folder.
+            .setAlbumTitle("$sids · ${DisplayNames.show(album.ifBlank { folderLabel.substringAfterLast('/') }, titleCaseNames)}")
             .setSubtitle(subtitle)
             .setArtworkUri(artUri)
             .setIsBrowsable(false)
             .setIsPlayable(true)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
         if (artworkPng != null) {
             metaBuilder.setArtworkData(artworkPng, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
         }
@@ -70,6 +80,11 @@ data class PlayableTrack(
             .setMediaId(id)
             .setMediaMetadata(metaBuilder.build())
             .build()
+    }
+
+    companion object {
+        /** Song names as the Settings say (Title Case or As written); kept in step by the repository. */
+        @Volatile var titleCaseNames: Boolean = true
     }
 }
 
@@ -150,6 +165,7 @@ class SongRepository(val appContext: Context) {
             val demos = _tracks.value
             val firstConfig = preferences.configFlow.first()
             _config.value = firstConfig
+            PlayableTrack.titleCaseNames = firstConfig.songNameStyle == SongNameStyle.TITLE_CASE
 
             // 1) Instant start: the library index from last time (no folder scanning).
             val cached = runCatching { readLibraryIndex() }.getOrNull().orEmpty()
@@ -163,6 +179,7 @@ class SongRepository(val appContext: Context) {
 
             preferences.configFlow.collect { cfg ->
                 _config.value = cfg
+                PlayableTrack.titleCaseNames = cfg.songNameStyle == SongNameStyle.TITLE_CASE
                 for (uriStr in cfg.savedTreeUris) {
                     if (uriStr !in scannedTrees) runCatching { scanFolderTree(Uri.parse(uriStr), persist = false) }
                 }

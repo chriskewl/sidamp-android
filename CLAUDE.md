@@ -72,6 +72,13 @@ Use American spelling everywhere, on-screen text included.
   On the C64U: part 1 $D400, 2 $D420, 3 $D480, 4 $D4A0, 5 $D500, 6 $D520, 7 $D580, 8 $D5A0 (UltiSID 1 at $D400
   panned left and UltiSID 2 at $D420 panned right, range split 1/4 on A7,A8). This app already pans odd/even.
 
+## Android Auto (design canvas page "Android Auto", approved 2026-12-07)
+- Auto draws its own screens (Google's look), so the Modern/Retro theme doesn't reach the car; the app supplies
+  tabs, names, art and buttons (`SidMediaService`). Tabs = the phone's Library filters: All songs, Favorites,
+  Folders, Disks (Folders/Disks are album grids with the first song's cover). Names follow the Song names setting
+  (`PlayableTrack.titleCaseNames`). Buttons: Favorite, SID chip, then shuffle and play mode, with our own icons
+  (`res/drawable/ic_auto_*`).
+
 ## Pictures and Android Auto
 - Koala/Doodle are 160x200 double-wide pixels (320x200 on screen). Scale with sharp pixels (nearest neighbor).
 - Square album art (Android Auto, lock screen, landscape picture mode) is the picture's crop byte square:
