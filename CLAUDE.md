@@ -60,6 +60,14 @@ Use American spelling everywhere, on-screen text included.
 - App (launcher) icon: **B, the C64 bolt on black** (decided 2026-12-07), whatever the theme.
 - Wordmark is "SIDAmp" (not SIDAMP). Song names: setting Title Case (default) / As written, display only.
 
+## index.csv (cgsc-indexer)
+- A folder's `index.csv` (github.com/chriskewl/cgsc-indexer, `docs/INDEX-CSV.md`) gives tags for its loose .MUS
+  songs: read only, never written here. Row = `FILE` (the .MUS name, any case); `SOURCE=SAX` rows are skipped (a
+  .SAX's own tags rule). Filled tags (TI AR AL YR GN BP CO LY AN SY TK) win over the title card; blank ones fall back.
+  `LN`/`ME` set the length and gapless end; `PIC` names the picture (.PIC/.PGG/.PJJ, trimmed/unpacked by
+  `C64PicFile`) and `CROP` its square (0 middle, 1 left, 2 right; blank = middle; added to cgsc-indexer 2026-12-07).
+  A row whose `MUS_MD5` no longer matches the .MUS is ignored. Code: `format/IndexCsv.kt`.
+
 ## Library index
 - `library-index.json` (app files dir) lists every song found with its `TrackSource` (SAX file, MUS set, disk entry),
   so startup is instant; a background rescan then adds/drops songs. A folder or file that can't be read keeps its

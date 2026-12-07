@@ -1,0 +1,131 @@
+package org.sidamp.player.format
+
+import java.security.MessageDigest
+
+/**
+ * cgsc-indexer's `index.csv` (github.com/chriskewl/cgsc-indexer, docs/INDEX-CSV.md): one row per song in a
+ * folder, with columns named after the .SAX tags. SIDAmp only reads it; cgsc-indexer is the one tool that writes it.
+ * Used for loose .MUS songs only (a .SAX carries its own tags).
+ */
+object IndexCsv {
+    const val FILE_NAME = "index.csv"
+
+    /** The .SAX tags a row can fill in. */
+    val TAG_COLUMNS = listOf("TI", "AR", "AL", "YR", "GN", "BP", "CO", "LY", "AN", "SY", "TK")
+
+    /** What a row says about one loose .MUS song. Blank tags are left out, so the song's own text still fills them. */
+    data class Song(
+        val tags: Map<String, String>,
+        val lengthTicks: Int?,
+        val musicEndTicks: Int?,
+        /** The picture's file name in the same folder (`PIC`), or null. */
+        val pictureFile: String?,
+        /** Where the square album art comes from (`CROP`: 0 middle, 1 left, 2 right); blank = middle. */
+        val crop: Int,
+        /** MD5 of the .MUS when the row was written (`MUS_MD5`), to notice a row that no longer fits. */
+        val musMd5: String?
+    )
+
+    /** Rows of loose .MUS songs, keyed by the lower-case file name without extension (`FILE`). */
+    fun parse(bytes: ByteArray): Map<String, Song> {
+        val rows = readCsv(String(bytes, Charsets.UTF_8).removePrefix("﻿"))
+        if (rows.isEmpty()) return emptyMap()
+        val header = rows.first().map { it.trim().uppercase() }
+        val col = header.withIndex().associate { (i, h) -> h to i }
+        val fileCol = col["FILE"] ?: return emptyMap()
+        val out = LinkedHashMap<String, Song>()
+        for (r in rows.drop(1)) {
+            fun cell(name: String): String = col[name]?.let { r.getOrNull(it) }?.trim().orEmpty()
+            val file = r.getOrNull(fileCol)?.trim().orEmpty()
+            if (file.isEmpty()) continue
+            if (cell("SOURCE").equals("SAX", ignoreCase = true)) continue
+            val tags = TAG_COLUMNS.mapNotNull { t -> cell(t).takeIf { it.isNotEmpty() }?.let { t to it.take(64) } }.toMap()
+            out[file.lowercase()] = Song(
+                tags = tags,
+                lengthTicks = cell("LN").toIntOrNull()?.takeIf { it > 0 },
+                musicEndTicks = cell("ME").toIntOrNull()?.takeIf { it > 0 },
+                pictureFile = cell("PIC").takeIf { it.isNotEmpty() && !it.startsWith("(") },
+                crop = cell("CROP").toIntOrNull()?.takeIf { it in 0..2 } ?: 0,
+                musMd5 = cell("MUS_MD5").lowercase().takeIf { it.length == 32 }
+            )
+        }
+        return out
+    }
+
+    /** True when [song]'s MD5 is unknown or matches [musBytes] (the whole .MUS). */
+    fun fits(song: Song, musBytes: ByteArray): Boolean {
+        val want = song.musMd5 ?: return true
+        val got = MessageDigest.getInstance("MD5").digest(musBytes).joinToString("") { "%02x".format(it) }
+        return got == want
+    }
+
+    /** RFC 4180-style CSV: quoted fields with "" escapes, commas and line breaks inside quotes, CRLF or LF. */
+    fun readCsv(text: String): List<List<String>> {
+        val rows = ArrayList<List<String>>()
+        var row = ArrayList<String>()
+        val field = StringBuilder()
+        var quoted = false
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (quoted) {
+                if (c == '"') {
+                    if (i + 1 < text.length && text[i + 1] == '"') { field.append('"'); i++ } else quoted = false
+                } else field.append(c)
+            } else when (c) {
+                '"' -> quoted = true
+                ',' -> { row.add(field.toString()); field.clear() }
+                '\r' -> {}
+                '\n' -> { row.add(field.toString()); field.clear(); rows.add(row); row = ArrayList() }
+                else -> field.append(c)
+            }
+            i++
+        }
+        if (field.isNotEmpty() || row.isNotEmpty()) { row.add(field.toString()); rows.add(row) }
+        return rows.filter { r -> r.any { it.isNotBlank() } }
+    }
+}
+
+/**
+ * A CGSC picture file (.PIC, .PGG, .PJJ) as the .SAX PI section holds it: a 10,003-byte Koala (loads at $6000)
+ * or a 9,218-byte Doodle ($5C00). Trims padding from disk copies and unpacks GG/JJ (runs of $FE, value, count;
+ * a count of 0 means 256). The same rules as cgsc-indexer's pic.go.
+ */
+object C64PicFile {
+    /** The picture type (1 Koala, 2 Doodle) and its bytes, or null if it isn't one. */
+    fun normalize(d: ByteArray, fileName: String): Pair<Int, ByteArray>? {
+        if (d.size < 16) return null
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        val load = (d[0].toInt() and 0xFF) or ((d[1].toInt() and 0xFF) shl 8)
+        val koala = SaxPicture.KOALA_SIZE
+        val doodle = SaxPicture.DOODLE_SIZE
+        if (load == 0x6000 || (load != 0x5C00 && d.size == koala)) {
+            if (ext != "pgg" && d.size >= koala - 1) return SaxPicture.KOALA to d.copyOf(koala)
+            val u = unpack(d)
+            if (u.size >= koala - 1 && u.size <= koala + 256) return SaxPicture.KOALA to u.copyOf(koala)
+        } else if (load == 0x5C00 || d.size == doodle) {
+            if (ext != "pjj" && d.size >= 2 + 1024 + 8000 - 1) return SaxPicture.DOODLE to d.copyOf(doodle)
+            val u = unpack(d)
+            if (u.size >= 2 + 1024 + 8000 && u.size <= doodle + 256) return SaxPicture.DOODLE to u.copyOf(doodle)
+        }
+        return null
+    }
+
+    private fun unpack(d: ByteArray): ByteArray {
+        val out = java.io.ByteArrayOutputStream(10240)
+        out.write(d[0].toInt()); out.write(d[1].toInt())
+        var i = 2
+        while (i < d.size) {
+            if ((d[i].toInt() and 0xFF) == 0xFE && i + 2 < d.size) {
+                var n = d[i + 2].toInt() and 0xFF
+                if (n == 0) n = 256
+                repeat(n) { out.write(d[i + 1].toInt()) }
+                i += 3
+                continue
+            }
+            out.write(d[i].toInt())
+            i++
+        }
+        return out.toByteArray()
+    }
+}

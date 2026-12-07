@@ -18,7 +18,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.sidamp.player.engine.VoiceTelemetry
 import org.sidamp.player.format.C64ArtRenderer
+import org.sidamp.player.format.C64PicFile
 import org.sidamp.player.format.DiskImageReader
+import org.sidamp.player.format.IndexCsv
+import org.sidamp.player.format.SaxPicture
 import org.sidamp.player.format.ParsedWds
 import org.sidamp.player.format.PetsciiDecoder
 import org.sidamp.player.format.SaxParser
@@ -93,7 +96,16 @@ sealed class TrackSource {
     data class Demo(val assetPath: String) : TrackSource()
     data class SaxFile(val uri: String) : TrackSource()
     /** A loose .MUS with its partner files (.STR = part 2, .SA3-.SA8 = parts 3-8, .WDS). */
-    data class MusFiles(val musUri: String, val stem: String, val parts: Map<Int, String>, val wdsUri: String?) : TrackSource()
+    data class MusFiles(
+        val musUri: String,
+        val stem: String,
+        val parts: Map<Int, String>,
+        val wdsUri: String?,
+        /** The song's row in its folder's index.csv (cgsc-indexer), if any. */
+        val csv: IndexCsv.Song? = null,
+        /** The picture file that row names (.PIC, .PGG or .PJJ), if found in the folder. */
+        val picUri: String? = null
+    ) : TrackSource()
     /** A song inside a disk image; reloaded by reading the image again. */
     data class DiskEntry(val imageUri: String, val imageName: String) : TrackSource()
 }
@@ -403,6 +415,10 @@ class SongRepository(val appContext: Context) {
         val children = folder.listFiles()
         val byLowerName = children.filter { it.isFile && it.name != null }
             .associateBy { it.name!!.lowercase() }
+        // cgsc-indexer's tags for this folder's loose .MUS songs (read only; never written here).
+        val csvRows: Map<String, IndexCsv.Song> = byLowerName[IndexCsv.FILE_NAME]?.let { doc ->
+            runCatching { appContext.contentResolver.openInputStream(doc.uri)?.use { IndexCsv.parse(it.readBytes()) } }.getOrNull()
+        }.orEmpty()
 
         for (child in children) {
             if (child.isDirectory) {
@@ -445,20 +461,26 @@ class SongRepository(val appContext: Context) {
                     }.toMap()
                     val partCount = if (extraParts.isNotEmpty()) extraParts.keys.max() else if (strDoc != null) 2 else 1
 
-                    val (musTitle, musArtist) = musTitleAndArtist(
-                        readHeadBytes(child.uri, MUS_READ_LIMIT), name.substringBeforeLast('.'),
-                        folderLabel.substringAfterLast('/')
-                    )
+                    val stem = name.substringBeforeLast('.')
+                    val head = readHeadBytes(child.uri, MUS_READ_LIMIT)
+                    // A row counts only if its MD5 (when given) still matches this .MUS.
+                    val csv = csvRows[stem.lowercase()]?.takeIf { row ->
+                        head == null || head.size >= MUS_READ_LIMIT || IndexCsv.fits(row, head)
+                    }
+                    val picDoc = csv?.pictureFile?.let { byLowerName[it.lowercase()] }
+                    val (cardTitle, cardArtist) = musTitleAndArtist(head, stem, folderLabel.substringAfterLast('/'))
+                    val musTitle = csv?.tags?.get("TI") ?: cardTitle
+                    val musArtist = csv?.tags?.get("AR") ?: cardArtist
                     out.add(
                         PlayableTrack(
                             id = child.uri.toString(),
                             title = musTitle,
                             artist = musArtist,
-                            album = folderLabel,
+                            album = csv?.tags?.get("AL") ?: folderLabel,
                             folderLabel = folderLabel,
                             declaredParts = partCount,
                             hasLyrics = wdsDoc != null,
-                            durationMs = 180_000L,
+                            durationMs = csv?.lengthTicks?.let { it * 1000L / SaxSong.PLAYER_CALLS_PER_SECOND } ?: 180_000L,
                             isSax = false,
                             loader = {
                                 val musBytes = appContext.contentResolver.openInputStream(child.uri)?.use { it.readBytes() }
@@ -477,7 +499,10 @@ class SongRepository(val appContext: Context) {
                                 val wdsBytes = wdsDoc?.let {
                                     appContext.contentResolver.openInputStream(it.uri)?.use { s -> s.readBytes() }
                                 }
-                                wrapLooseMusAsSax(name.substringBeforeLast('.'), musBytes, partsMap, wdsBytes)
+                                val picBytes = picDoc?.let {
+                                    runCatching { appContext.contentResolver.openInputStream(it.uri)?.use { s -> s.readBytes() } }.getOrNull()
+                                }
+                                wrapLooseMusAsSax(stem, musBytes, partsMap, wdsBytes, csv, picBytes, picDoc?.name)
                             },
                             source = TrackSource.MusFiles(
                                 musUri = child.uri.toString(),
@@ -486,7 +511,9 @@ class SongRepository(val appContext: Context) {
                                     if (strDoc != null) put(2, strDoc.uri.toString())
                                     for ((pNum, docFile) in extraParts) put(pNum, docFile.uri.toString())
                                 },
-                                wdsUri = wdsDoc?.uri?.toString()
+                                wdsUri = wdsDoc?.uri?.toString(),
+                                csv = csv,
+                                picUri = picDoc?.uri?.toString()
                             )
                         )
                     )
@@ -575,7 +602,10 @@ class SongRepository(val appContext: Context) {
         fallbackTitle: String,
         musBytes: ByteArray,
         companions: Map<Int, ByteArray>,
-        wdsBytes: ByteArray?
+        wdsBytes: ByteArray?,
+        csv: IndexCsv.Song? = null,
+        picBytes: ByteArray? = null,
+        picName: String? = null
     ): SaxSong {
         val allParts = sortedMapOf<Int, ByteArray>()
         allParts[1] = musBytes
@@ -585,19 +615,24 @@ class SongRepository(val appContext: Context) {
         tags["TI"] = credits.firstOrNull()?.plainText?.trim()?.ifBlank { null } ?: fallbackTitle
         credits.getOrNull(1)?.plainText?.trim()?.takeIf { it.isNotBlank() }?.let { tags["AR"] = it }
         credits.getOrNull(2)?.plainText?.trim()?.takeIf { it.isNotBlank() }?.let { tags["AN"] = it }
+        // cgsc-indexer's tags win over what the title card says; blank ones leave the card's.
+        csv?.tags?.let { tags.putAll(it) }
+        val picture = picBytes?.let { C64PicFile.normalize(it, picName ?: "") }?.let { (type, data) ->
+            SaxPicture(type, csv?.crop ?: 0, data)
+        }
         return SaxSong(
             formatVersion = 1,
             minReaderVersion = 1,
             declaredParts = allParts.keys.maxOrNull() ?: 1,
             videoClock = VideoClock.UNKNOWN,
             hasLyricsFlag = wdsBytes != null,
-            lengthTicks = null,
-            musicEndTicks = null,
+            lengthTicks = csv?.lengthTicks,
+            musicEndTicks = csv?.musicEndTicks,
             tags = tags,
-            writer = "LOOSE .MUS/.STR",
+            writer = if (csv != null) "LOOSE .MUS/.STR + INDEX.CSV" else "LOOSE .MUS/.STR",
             parts = allParts,
             wdsBytes = wdsBytes,
-            picture = null
+            picture = picture
         )
     }
 
@@ -720,6 +755,13 @@ class SongRepository(val appContext: Context) {
                         src.parts.forEach { (n, u) -> parts.put(n.toString(), u) }
                         o.put("kind", "mus").put("uri", src.musUri).put("stem", src.stem).put("partUris", parts)
                         src.wdsUri?.let { o.put("wds", it) }
+                        src.picUri?.let { o.put("pic", it) }
+                        src.csv?.let { c ->
+                            val tags = org.json.JSONObject()
+                            c.tags.forEach { (k, v) -> tags.put(k, v) }
+                            o.put("csv", org.json.JSONObject().put("tags", tags).put("ln", c.lengthTicks ?: 0)
+                                .put("me", c.musicEndTicks ?: 0).put("picFile", c.pictureFile ?: "").put("crop", c.crop))
+                        }
                     }
                     is TrackSource.DiskEntry -> o.put("kind", "disk").put("uri", src.imageUri).put("image", src.imageName)
                     else -> continue
@@ -746,7 +788,22 @@ class SongRepository(val appContext: Context) {
                 "mus" -> {
                     val parts = mutableMapOf<Int, String>()
                     o.optJSONObject("partUris")?.let { p -> p.keys().forEach { k -> parts[k.toInt()] = p.getString(k) } }
-                    TrackSource.MusFiles(uri, o.optString("stem", "SONG"), parts, o.optString("wds").ifBlank { null })
+                    val csv = o.optJSONObject("csv")?.let { c ->
+                        val tags = mutableMapOf<String, String>()
+                        c.optJSONObject("tags")?.let { t -> t.keys().forEach { k -> tags[k] = t.getString(k) } }
+                        IndexCsv.Song(
+                            tags = tags,
+                            lengthTicks = c.optInt("ln").takeIf { it > 0 },
+                            musicEndTicks = c.optInt("me").takeIf { it > 0 },
+                            pictureFile = c.optString("picFile").ifBlank { null },
+                            crop = c.optInt("crop"),
+                            musMd5 = null
+                        )
+                    }
+                    TrackSource.MusFiles(
+                        uri, o.optString("stem", "SONG"), parts, o.optString("wds").ifBlank { null },
+                        csv, o.optString("pic").ifBlank { null }
+                    )
                 }
                 "disk" -> TrackSource.DiskEntry(uri, o.optString("image", "DISK"))
                 else -> continue
@@ -785,7 +842,8 @@ class SongRepository(val appContext: Context) {
             {
                 val parts = source.parts.mapValues { (_, u) -> readUriBytes(u) }
                 val wds = source.wdsUri?.let { runCatching { readUriBytes(it) }.getOrNull() }
-                wrapLooseMusAsSax(source.stem, readUriBytes(source.musUri), parts, wds)
+                val pic = source.picUri?.let { runCatching { readUriBytes(it) }.getOrNull() }
+                wrapLooseMusAsSax(source.stem, readUriBytes(source.musUri), parts, wds, source.csv, pic, source.csv?.pictureFile)
             }
         }
         is TrackSource.DiskEntry -> {

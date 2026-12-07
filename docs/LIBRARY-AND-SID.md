@@ -133,3 +133,11 @@ the length from section 5.
 2. .SID: libsidplayfp, PSID first, then RSID.
 3. Subtunes as albums.
 4. Song endings: length list, then scan ahead, then the Config section.
+
+## index.csv (cgsc-indexer)
+
+A folder may hold an `index.csv` written by cgsc-indexer (see that repository's `docs/INDEX-CSV.md`). Players read
+it, never write it. For each loose .MUS whose name matches a row's `FILE` (and whose MD5 matches `MUS_MD5`, when
+given), the row's filled-in tags replace what the title card says, `LN`/`ME` give the length and gapless end, and
+`PIC` + `CROP` give the album art (CROP: 0 middle, 1 left, 2 right, as the .SAX PI crop byte; blank = middle).
+Rows with `SOURCE` = `SAX` are skipped: a .SAX file's own tags rule.
