@@ -52,6 +52,14 @@ Use American spelling everywhere, on-screen text included.
   `tools/font/build_font.py`. Edit the grids, run the script, commit both. `tools/font/charset-sheet.png` shows all
   256 characters of each set in the `POKE 1024+I,I` layout for comparing with a real C64.
 
+## Portrait redesign (design canvas "SIDAmp Android landscape modes", pages Portrait (modern) / (retro))
+- Two themes with the same screens and content: **Modern** (default; Inter-style sans, clean bolt A, "SIDAmp" in bold
+  sans) and **Retro** (C64 font, C64 colors, square corners, the C64 edition's PETSCII buttons from sidamp-cbm's
+  `screenkit.py` in the C64 order prev/play/pause/next, eject, shuffle/play mode; exact bolt from `bolt.py`).
+- Landscape: same tap/swipe in both themes; only the control overlay's buttons follow the theme.
+- App (launcher) icon: **B, the C64 bolt on black** (decided 2026-12-07), whatever the theme.
+- Wordmark is "SIDAmp" (not SIDAMP). Song names: setting Title Case (default) / As written, display only.
+
 ## Library index
 - `library-index.json` (app files dir) lists every song found with its `TrackSource` (SAX file, MUS set, disk entry),
   so startup is instant; a background rescan then adds/drops songs. A folder or file that can't be read keeps its
