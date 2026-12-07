@@ -475,14 +475,18 @@ fun C64PetsciiTitleCardBox(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (lines.isNotEmpty()) {
-                    lines.forEach { row ->
-                        Text(
-                            text = renderC64PetsciiRow(row),
-                            style = tightStyle,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                    // Pixel-exact 40 x 8x8 grid (see PetsciiCardRenderer), scaled with sharp pixels.
+                    val context = LocalContext.current
+                    val card = remember(lines) { PetsciiCardRenderer.render(context, lines) }
+                    Image(
+                        bitmap = card.asImageBitmap(),
+                        contentDescription = lines.joinToString(" ") { it.plainText.trim() },
+                        filterQuality = FilterQuality.None,
+                        contentScale = ContentScale.FillWidth,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(card.width.toFloat() / card.height)
+                    )
                 } else {
                     Text(
                         text = fallbackTitle.uppercase().take(38),
