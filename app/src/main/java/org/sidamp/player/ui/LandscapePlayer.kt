@@ -131,26 +131,29 @@ internal fun LandscapePlayer(
 ) {
     FullScreenWhileShown(keepAwake = isPlaying)
 
-    val hasLyrics = details?.parsedWds?.let { it.hasDisplayableLyrics && !it.unsupportedPageFormat } == true
+    var hasLyrics by remember { mutableStateOf(false) }
+    if (details != null) {
+        hasLyrics = details.parsedWds?.let { it.hasDisplayableLyrics && !it.unsupportedPageFormat } == true
+    }
     val modes = remember(hasLyrics) {
         LandscapeMode.entries.filter { it != LandscapeMode.LYRICS || hasLyrics }
     }
-    // The mode the listener picked is the source of truth. The pager is endless (page mod modes.size),
-    // so when the list of modes changes (a song with or without lyrics, or details still loading) the same
-    // page would land on another mode: put the pager back on the chosen one instead. Songs without lyrics
-    // show the title card in place of LYRICS, without forgetting that lyrics were chosen.
+    // The mode the listener picked is the source of truth. The pager is endless, and lyrics come and go
+    // with each song, so the list of modes changes length. Page -> mode goes through an offset that is
+    // recomputed in the same frame the list changes, so the page on screen keeps showing the chosen mode:
+    // no scrolling, no flash of another mode. Songs without lyrics show the title card in place of LYRICS,
+    // without forgetting that lyrics were chosen.
     var chosenMode by rememberSaveable { mutableStateOf(savedMode) }
     val shownMode = modes.firstOrNull { it.name == chosenMode } ?: LandscapeMode.TITLE_CARD
-    val pagerState = rememberPagerState(initialPage = PAGER_MIDDLE + modes.indexOf(shownMode)) { PAGER_MIDDLE * 2 }
-    LaunchedEffect(pagerState, modes) {
-        val page = pagerState.currentPage
-        val wanted = modes.indexOf(shownMode)
-        if (Math.floorMod(page, modes.size) != wanted) {
-            pagerState.scrollToPage(page - Math.floorMod(page, modes.size) + wanted)
-        }
-        var lastShown = shownMode
+    val pagerState = rememberPagerState(initialPage = PAGER_MIDDLE) { PAGER_MIDDLE * 2 }
+    val offset = remember(modes) {
+        Math.floorMod(modes.indexOf(shownMode) - pagerState.currentPage, modes.size)
+    }
+    fun modeAt(page: Int) = modes[Math.floorMod(page + offset, modes.size)]
+    LaunchedEffect(pagerState, modes, offset) {
+        var lastShown = modeAt(pagerState.settledPage)
         snapshotFlow { pagerState.settledPage }.collect { settled ->
-            val mode = modes[Math.floorMod(settled, modes.size)]
+            val mode = modeAt(settled)
             if (mode != lastShown) { // a swipe by the listener
                 lastShown = mode
                 chosenMode = mode.name
@@ -177,7 +180,7 @@ internal fun LandscapePlayer(
             }
     ) {
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-            val mode = modes[Math.floorMod(page, modes.size)]
+            val mode = modeAt(page)
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 when {
                     details == null -> Text("READY.", fontFamily = C64MonoFontFamily, fontSize = 20.sp, color = C64LightBlue)
