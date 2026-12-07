@@ -6,6 +6,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.font.FontSynthesis
+import org.sidamp.player.settings.AppTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -161,6 +166,26 @@ fun SidAmpApp(
     onPickFolder: () -> Unit,
     onPickFile: () -> Unit
 ) {
+    val config by repository.config.collectAsState()
+    val retro = config.appTheme == AppTheme.RETRO
+    CompositionLocalProvider(LocalUiStyle provides UiStyle(retro)) {
+        if (retro) {
+            ProvideTextStyle(LocalTextStyle.current.copy(fontFamily = C64MonoFontFamily, fontSynthesis = FontSynthesis.None)) {
+                SidAmpAppContent(repository, controller, onPickFolder, onPickFile)
+            }
+        } else {
+            SidAmpAppContent(repository, controller, onPickFolder, onPickFile)
+        }
+    }
+}
+
+@Composable
+private fun SidAmpAppContent(
+    repository: SongRepository,
+    controller: MediaController?,
+    onPickFolder: () -> Unit,
+    onPickFile: () -> Unit
+) {
     val tracks by repository.tracks.collectAsState()
     val libraryReady by repository.libraryReady.collectAsState()
     val config by repository.config.collectAsState()
@@ -292,7 +317,8 @@ fun SidAmpApp(
                 onSongNames = { scope.launch { repository.preferences.setSongNameStyle(it) } },
                 onLyricFont = { scope.launch { repository.preferences.setLyricFontMode(it) } },
                 onLyricColor = { scope.launch { repository.preferences.setLyricColorMode(it) } },
-                onLyricStyle = { scope.launch { repository.preferences.setLyricStyle(it) } }
+                onLyricStyle = { scope.launch { repository.preferences.setLyricStyle(it) } },
+                onTheme = { scope.launch { repository.preferences.setAppTheme(it) } }
             )
             "about" -> ModernAboutScreen(onBack = { page = "settings" })
             else -> ModernLibraryScreen(

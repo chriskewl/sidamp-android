@@ -276,6 +276,20 @@ private fun ControlOverlay(
                 Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Hide controls", tint = Color.White, modifier = Modifier.size(28.dp))
             }
         }
+        if (LocalUiStyle.current.retro) {
+            Box(Modifier.align(Alignment.Center)) {
+                RetroControls(
+                    isPlaying = isPlaying, shuffleOn = shuffleOn, repeatMode = repeatMode, twoRows = false, scale = 2f,
+                    onPrev = { onAny(); onPrev() },
+                    onPlay = { onAny(); if (!isPlaying) onPlayPause() },
+                    onPause = { onAny(); if (isPlaying) onPlayPause() },
+                    onNext = { onAny(); onNext() },
+                    onEject = onHide,
+                    onToggleShuffle = { onAny(); onToggleShuffle() },
+                    onCycleRepeat = { onAny(); onCycleRepeat() }
+                )
+            }
+        } else
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(28.dp),
@@ -342,14 +356,14 @@ private fun PictureMode(track: PlayableTrack?, details: ActiveSongDetails, posit
     )
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxSize().background(LandscapeBg).padding(horizontal = 48.dp, vertical = 28.dp)
+        modifier = Modifier.fillMaxSize().background(if (LocalUiStyle.current.retro) Color.Black else LandscapeBg).padding(horizontal = 48.dp, vertical = 28.dp)
     ) {
         Image(
             bitmap = art.asImageBitmap(),
             contentDescription = "Song picture",
             filterQuality = FilterQuality.None,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxHeight().aspectRatio(1f).clip(RoundedCornerShape(12.dp))
+            modifier = Modifier.fillMaxHeight().aspectRatio(1f).clip(rs(12.dp))
         )
         Spacer(Modifier.width(44.dp))
         Column(Modifier.weight(1f)) {

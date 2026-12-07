@@ -112,11 +112,13 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import org.sidamp.player.R
 import org.sidamp.player.engine.VoiceTelemetry
+import org.sidamp.player.format.C64Bolt
 import org.sidamp.player.format.DisplayNames
 import org.sidamp.player.media.ActiveSongDetails
 import org.sidamp.player.media.PlayableTrack
 import org.sidamp.player.media.SongRepository
 import org.sidamp.player.media.TrackSource
+import org.sidamp.player.settings.AppTheme
 import org.sidamp.player.settings.ClockPreference
 import org.sidamp.player.settings.GapKillerMode
 import org.sidamp.player.settings.LyricColorMode
@@ -128,9 +130,10 @@ import org.sidamp.player.settings.SongNameStyle
 
 // ---------------------------------------------------------------- modern theme colors
 
-internal val ModernBg = Color(0xFF0E0F15)
-internal val ModernPlayerBg = Color(0xFF1B1D33)
-internal val ModernSheetBg = Color(0xFF101119)
+// Backgrounds: SIDAmp navy in Modern, C64 black in Retro.
+internal val ModernBg: Color @Composable get() = if (LocalUiStyle.current.retro) Color.Black else Color(0xFF0E0F15)
+internal val ModernPlayerBg: Color @Composable get() = if (LocalUiStyle.current.retro) Color.Black else Color(0xFF1B1D33)
+internal val ModernSheetBg: Color @Composable get() = if (LocalUiStyle.current.retro) Color.Black else Color(0xFF101119)
 internal val ModernText2 = Color(0xFFB4B6C2)
 internal val ModernText3 = Color(0xFF9A9CAB)
 internal val ModernChip = Color(0x1FFFFFFF)
@@ -150,9 +153,22 @@ internal fun shownName(name: String, config: SidAmpConfig) =
 
 // ---------------------------------------------------------------- small building blocks
 
-/** The clean bolt (logo A): flat yellow with a hard orange shadow. */
+/** The logo bolt: the clean bolt (A) in Modern, the C64 edition's pixel bolt in Retro. */
 @Composable
 internal fun ModernBolt(height: Dp) {
+    if (LocalUiStyle.current.retro) {
+        Canvas(Modifier.size(height)) {
+            val px = size.width / 40f
+            for (row in 0 until C64Bolt.HEIGHT) {
+                val line = C64Bolt.ROWS[row]
+                for (col in 0 until C64Bolt.WIDTH) {
+                    val c = when (line[col]) { 'w' -> c64Color(1); 'y' -> c64Color(7); 'o' -> c64Color(8); else -> continue }
+                    drawRect(c, topLeft = androidx.compose.ui.geometry.Offset(col * 2 * px, row * px), size = androidx.compose.ui.geometry.Size(2 * px, px))
+                }
+            }
+        }
+        return
+    }
     Canvas(Modifier.size(width = height * 54f / 72f, height = height)) {
         val sx = size.width / 54f
         val sy = size.height / 72f
@@ -172,6 +188,17 @@ internal fun ModernBolt(height: Dp) {
 
 @Composable
 internal fun ModernWordmark(fontSizeSp: Int) {
+    if (LocalUiStyle.current.retro) {
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = Color.White)) { append("SID") }
+                withStyle(SpanStyle(color = C64Yellow)) { append("Amp") }
+            },
+            fontFamily = C64MonoFontFamily,
+            fontSize = (fontSizeSp - 3).sp
+        )
+        return
+    }
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(color = Color.White)) { append("SID") }
@@ -202,7 +229,7 @@ private fun ModernChipButton(icon: ImageVector?, text: String, highlight: Boolea
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .height(36.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(rs(18.dp))
             .background(ModernChip)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 14.dp)
@@ -216,7 +243,7 @@ private fun ModernChipButton(icon: ImageVector?, text: String, highlight: Boolea
 private fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(21.dp))
+            .clip(rs(21.dp))
             .background(Color(0x14FFFFFF))
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -228,7 +255,7 @@ private fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, o
                 modifier = Modifier
                     .weight(1f)
                     .height(36.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(rs(18.dp))
                     .background(if (on) Color.White else Color.Transparent)
                     .clickable(role = Role.RadioButton) { onSelect(opt) }
             ) {
@@ -243,7 +270,7 @@ private fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, o
 internal fun TrackThumb(repository: SongRepository, track: PlayableTrack, size: Dp, current: Boolean = false) {
     val bmp by produceState<Bitmap?>(null, track.id) { value = runCatching { repository.thumbnailFor(track) }.getOrNull() }
     Box(
-        modifier = Modifier.size(size).clip(RoundedCornerShape(6.dp)).background(ModernPlayerBg),
+        modifier = Modifier.size(size).clip(rs(6.dp)).background(ModernPlayerBg),
         contentAlignment = Alignment.Center
     ) {
         bmp?.let {
@@ -367,7 +394,7 @@ internal fun ModernLibraryScreen(
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent
                     ),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = rs(24.dp),
                     modifier = Modifier.weight(1f)
                 )
                 RoundIconButton(Icons.Default.Close, "Close search") { searching = false; query = "" }
@@ -400,9 +427,9 @@ internal fun ModernLibraryScreen(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .height(34.dp)
-                        .clip(RoundedCornerShape(17.dp))
+                        .clip(rs(17.dp))
                         .background(if (on) Color.White else Color.Transparent)
-                        .then(if (on) Modifier else Modifier.border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(17.dp)))
+                        .then(if (on) Modifier else Modifier.border(1.dp, Color(0x33FFFFFF), rs(17.dp)))
                         .clickable(role = Role.Tab) { filter = f; album = null }
                         .padding(horizontal = 16.dp)
                 ) {
@@ -493,7 +520,7 @@ private fun EmptyNote(text: String) {
 private fun AlbumTile(repository: SongRepository, name: String, songs: List<PlayableTrack>, isDisk: Boolean, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val four = (songs + songs + songs + songs).take(4)
-        Column(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp))) {
+        Column(Modifier.fillMaxWidth().aspectRatio(1f).clip(rs(10.dp))) {
             for (r in 0..1) Row(Modifier.weight(1f)) {
                 for (c in 0..1) Box(Modifier.weight(1f).fillMaxSize()) {
                     val t = four[r * 2 + c]
@@ -528,7 +555,7 @@ private fun MiniPlayer(
         Modifier
             .navigationBarsPadding()
             .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(rs(12.dp))
             .background(ModernPlayerBg)
             .clickable(onClick = onOpen)
     ) {
@@ -599,7 +626,7 @@ internal fun ModernNowPlaying(
         ) {
             RoundIconButton(Icons.Default.KeyboardArrowDown, "Close player", iconSize = 28.dp, onClick = onClose)
             Row(
-                Modifier.clip(RoundedCornerShape(18.dp)).background(ModernChip).padding(3.dp)
+                Modifier.clip(rs(18.dp)).background(ModernChip).padding(3.dp)
             ) {
                 ArtView.entries.forEach { v ->
                     val on = v == artView
@@ -607,7 +634,7 @@ internal fun ModernNowPlaying(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .height(32.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(rs(16.dp))
                             .background(if (on) Color.White else Color.Transparent)
                             .clickable(role = Role.Tab) { onArtView(v) }
                             .padding(horizontal = 14.dp)
@@ -632,7 +659,7 @@ internal fun ModernNowPlaying(
                 .padding(horizontal = 24.dp, vertical = 8.dp)
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(rs(10.dp))
                 .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
@@ -675,7 +702,14 @@ internal fun ModernNowPlaying(
             )
         }
 
-        // Chips: speed, SIDs, SID model
+        // Chips: speed, SIDs, SID model (Retro: one PETSCII status box, like the C64 edition)
+        if (LocalUiStyle.current.retro) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                RetroStatusBox(
+                    listOf(if (config.sidModel == SidModel.MOS_6581) "6581" else "8580", "$parts SID", "SPEED $tempoPercent%")
+                ) { showSpeed = !showSpeed }
+            }
+        } else
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp)
@@ -703,7 +737,21 @@ internal fun ModernNowPlaying(
             Text(if (durationMs > 0) formatTime(durationMs) else "—", fontSize = 12.sp, color = ModernText2)
         }
 
-        // Controls
+        // Controls (Retro: the C64 edition's PETSCII buttons, in its order)
+        if (LocalUiStyle.current.retro) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                RetroControls(
+                    isPlaying = isPlaying, shuffleOn = shuffleOn, repeatMode = repeatMode, twoRows = true, scale = 2f,
+                    onPrev = onPrev,
+                    onPlay = { if (!isPlaying) onPlayPause() },
+                    onPause = { if (isPlaying) onPlayPause() },
+                    onNext = onNext,
+                    onEject = onClose,
+                    onToggleShuffle = onToggleShuffle,
+                    onCycleRepeat = onCycleRepeat
+                )
+            }
+        } else
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -713,7 +761,7 @@ internal fun ModernNowPlaying(
             RoundIconButton(Icons.Default.SkipPrevious, "Previous", iconSize = 36.dp, onClick = onPrev)
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(72.dp).clip(CircleShape).background(Color.White).clickable(role = Role.Button, onClick = onPlayPause)
+                modifier = Modifier.size(72.dp).clip(rs(36.dp)).background(Color.White).clickable(role = Role.Button, onClick = onPlayPause)
             ) {
                 Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Pause" else "Play", tint = Color.Black, modifier = Modifier.size(36.dp))
             }
@@ -730,7 +778,7 @@ internal fun ModernNowPlaying(
         Spacer(Modifier.weight(1f))
         // Pull-up handle and tabs
         Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x4DFFFFFF)))
+            Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(rs(2.dp)).background(Color(0x4DFFFFFF)))
             Row(Modifier.fillMaxWidth()) {
                 SheetTab.entries.forEach { tab ->
                     Box(
@@ -775,7 +823,7 @@ internal fun PlayerSheet(
     ) {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.background(ModernPlayerBg).padding(top = 10.dp)) {
-                Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x4DFFFFFF)))
+                Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(rs(2.dp)).background(Color(0x4DFFFFFF)))
                 if (currentTrack != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
                         TrackThumb(repository, currentTrack, 44.dp)
@@ -864,7 +912,8 @@ internal fun ModernSettingsScreen(
     onSongNames: (SongNameStyle) -> Unit,
     onLyricFont: (LyricFontMode) -> Unit,
     onLyricColor: (LyricColorMode) -> Unit,
-    onLyricStyle: (LyricStyle) -> Unit
+    onLyricStyle: (LyricStyle) -> Unit,
+    onTheme: (AppTheme) -> Unit
 ) {
     var picker by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(ModernBg).statusBarsPadding()) {
@@ -873,6 +922,13 @@ internal fun ModernSettingsScreen(
             Text("Settings", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp)) {
+            SectionLabel("Appearance")
+            SegRow(
+                "Theme", AppTheme.entries, config.appTheme, { it.label }, onTheme,
+                if (config.appTheme == AppTheme.RETRO) "The C64 font, C64 colors and the C64 edition's buttons."
+                else "Clean and modern. Title cards and covers stay C64."
+            )
+
             SectionLabel("Sound")
             SegRow(
                 "SID chip", listOf(SidModel.MOS_6581, SidModel.MOS_8580), config.sidModel,
@@ -916,7 +972,7 @@ internal fun ModernSettingsScreen(
                         Text("Look up song info", fontSize = 16.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.width(8.dp))
                         Text("Planned", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.Black,
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(C64Cyan).padding(horizontal = 7.dp, vertical = 2.dp))
+                            modifier = Modifier.clip(rs(8.dp)).background(C64Cyan).padding(horizontal = 7.dp, vertical = 2.dp))
                     }
                     Text("Fills in title, artist, year and covers from MusicBrainz. Sends only the title and artist. Off by default.",
                         fontSize = 13.sp, color = ModernText2)
@@ -1069,7 +1125,7 @@ internal fun ModernAboutScreen(onBack: () -> Unit) {
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
-                Box(Modifier.size(84.dp).clip(RoundedCornerShape(20.dp)).background(ModernPlayerBg), contentAlignment = Alignment.Center) { ModernBolt(52.dp) }
+                Box(Modifier.size(84.dp).clip(rs(20.dp)).background(ModernPlayerBg), contentAlignment = Alignment.Center) { ModernBolt(52.dp) }
                 Spacer(Modifier.width(18.dp))
                 Column {
                     ModernWordmark(30)
@@ -1083,12 +1139,12 @@ internal fun ModernAboutScreen(onBack: () -> Unit) {
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernPlayerBg).padding(14.dp)
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp).fillMaxWidth().clip(rs(14.dp)).background(ModernPlayerBg).padding(14.dp)
             ) {
                 Image(
                     painter = painterResource(R.drawable.qr_chriskewl),
                     contentDescription = "QR code for chriskewl.com",
-                    modifier = Modifier.size(104.dp).clip(RoundedCornerShape(6.dp))
+                    modifier = Modifier.size(104.dp).clip(rs(6.dp))
                 )
                 Spacer(Modifier.width(16.dp))
                 Column {
@@ -1103,7 +1159,7 @@ internal fun ModernAboutScreen(onBack: () -> Unit) {
             }
             val (quipText, quipColor) = C64_ABOUT_QUIPS[quip]
             Column(
-                Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black)
+                Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().clip(rs(12.dp)).background(Color.Black)
                     .clickable(role = Role.Button) { quip = (quip + 1) % C64_ABOUT_QUIPS.size }.padding(16.dp)
             ) {
                 Text(quipText, fontFamily = C64MonoFontFamily, fontSize = 13.sp, lineHeight = 21.sp, color = c64Color(quipColor))
