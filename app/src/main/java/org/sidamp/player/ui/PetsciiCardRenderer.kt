@@ -12,7 +12,9 @@ import org.sidamp.player.format.WdsLyricLine
 
 /**
  * Draws PETSCII rows exactly like a C64 screen: 40 columns of 8x8 cells, one character per cell,
- * no smoothing, so graphic characters touch their neighbors with no seams or drift.
+ * no smoothing, so graphic characters touch their neighbors with no seams or drift. Rows are never
+ * centered one by one: a .MUS title card is Sidplayer's 32-column window (5 rows of 32), laid out
+ * with spaces, and every row starts at the window's left edge, as on the C64.
  *
  * The SIDAmp C64 Mono font is built on that grid (800 units per em = 8 pixels, 100 units per
  * pixel, ascent 7 px + descent 1 px), and reverse-video characters are separate glyphs, so each
@@ -22,6 +24,7 @@ import org.sidamp.player.format.WdsLyricLine
 object PetsciiCardRenderer {
     private const val COLUMNS = 40
     private const val CELL = 8
+    private const val WINDOW = 32 // Sidplayer's text window: 5 rows of 32 characters
     private const val SCALE = 4 // 1280 x (rows * 32): every C64 pixel is a 4x4 block
 
     @Volatile private var typeface: Typeface? = null
@@ -31,7 +34,12 @@ object PetsciiCardRenderer {
 
     fun render(context: Context, rows: List<WdsLyricLine>): Bitmap {
         val rowCount = rows.size.coerceAtLeast(1)
-        val bitmap = Bitmap.createBitmap(COLUMNS * CELL * SCALE, rowCount * CELL * SCALE, Bitmap.Config.ARGB_8888)
+        // The image is exactly as wide as the card: Sidplayer's 32-column window, or wider (up to
+        // the 40-column screen) if a row is longer. Rows all start at its left edge, so they keep
+        // the alignment the card was drawn with; the caller centers the image.
+        val widest = rows.maxOfOrNull { line -> line.spans.sumOf { it.c64Text.length } } ?: 0
+        val cols = widest.coerceIn(WINDOW, COLUMNS)
+        val bitmap = Bitmap.createBitmap(cols * CELL * SCALE, rowCount * CELL * SCALE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(android.graphics.Color.BLACK)
         val paint = Paint().apply {
@@ -48,7 +56,7 @@ object PetsciiCardRenderer {
             for (span in line.spans) {
                 paint.color = c64Color(span.c64ColorIndex).toArgb()
                 for (ch in span.c64Text) {
-                    if (col >= COLUMNS) break
+                    if (col >= cols) break
                     if (ch != ' ') {
                         canvas.drawText(ch.toString(), (col * CELL * SCALE).toFloat(), (r * CELL * SCALE + baseline).toFloat(), paint)
                     }

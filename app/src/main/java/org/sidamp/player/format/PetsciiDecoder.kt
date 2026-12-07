@@ -141,7 +141,12 @@ object PetsciiDecoder {
                 defaultColor = 1, // ui.s: lda #1 ($0286 = White at card start)
                 stripOuterQuotes = false,
                 upperCaseSet = true,
-                centerTo40Cols = true
+                // The card is Sidplayer's 32-column text window: rows are laid out with spaces and
+                // must stay left-aligned to each other. Centering each row on its own shifts rows
+                // whose trailing spaces were left off, breaking big PETSCII letters apart. The
+                // window as a whole is centered when drawn (PetsciiCardRenderer).
+                centerTo40Cols = false,
+                maxCols = 40
             )
         }
     }
@@ -164,7 +169,8 @@ object PetsciiDecoder {
         defaultColor: Int,
         stripOuterQuotes: Boolean,
         upperCaseSet: Boolean,
-        centerTo40Cols: Boolean
+        centerTo40Cols: Boolean,
+        maxCols: Int = 38
     ): WdsLyricLine {
         var curColor = defaultColor
         var reverse = false
@@ -193,7 +199,7 @@ object PetsciiDecoder {
             val b = bytes[i].toInt() and 0xFF
             if (stripOuterQuotes && b == 34 && (i == firstVisible || i == lastNonSpace)) continue
             if (isControlCode(b)) continue
-            if (visibleCount < 38) visibleCount++
+            if (visibleCount < maxCols) visibleCount++
         }
 
         val leftPad = if (centerTo40Cols) ((40 - visibleCount) / 2).coerceAtLeast(0) else 0
@@ -241,7 +247,7 @@ object PetsciiDecoder {
                 continue
             }
             if (isControlCode(b)) continue
-            if (emitted >= 38) continue
+            if (emitted >= maxCols) continue
             emitted++
 
             val sc = if (upperCaseSet) petsciiToUpperScreenCode(b) else petsciiToMixedScreenCode(b)
