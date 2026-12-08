@@ -23,6 +23,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import androidx.media3.common.Player
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import com.google.common.util.concurrent.SettableFuture
 import org.sidamp.player.MainActivity
 import org.sidamp.player.R
 import org.sidamp.player.format.DisplayNames
@@ -278,6 +281,20 @@ class SidMediaService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            if (repository.libraryReady.value || parentId == ROOT_ID) {
+                return Futures.immediateFuture(childrenNow(parentId, params))
+            }
+            // Android Auto can start SIDAmp without the phone app: wait (a few seconds at most) for the
+            // library to load from its saved index, instead of answering with an empty list.
+            val result = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+            serviceScope.launch {
+                withTimeoutOrNull(8_000) { repository.libraryReady.first { it } }
+                result.set(childrenNow(parentId, params))
+            }
+            return result
+        }
+
+        private fun childrenNow(parentId: String, params: LibraryParams?): LibraryResult<ImmutableList<MediaItem>> {
             val pkg = packageName
             val favSet = repository.config.value.favorites
             val allTracks = repository.tracks.value
@@ -318,7 +335,7 @@ class SidMediaService : MediaLibraryService() {
                     emptyList()
                 }
             }
-            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
+            return LibraryResult.ofItemList(ImmutableList.copyOf(items), params)
         }
 
         override fun onGetItem(

@@ -181,6 +181,7 @@ class SongRepository(val appContext: Context) {
             val firstConfig = preferences.configFlow.first()
             _config.value = firstConfig
             PlayableTrack.titleCaseNames = firstConfig.songNameStyle == SongNameStyle.TITLE_CASE
+            SidArtContentProvider.setCoverSettings(firstConfig.carCover.ordinal, firstConfig.noPictureCover.ordinal)
 
             // 1) Instant start: the library index from last time (no folder scanning).
             val cached = runCatching { readLibraryIndex() }.getOrNull().orEmpty()
@@ -737,7 +738,8 @@ class SongRepository(val appContext: Context) {
     /** Car cover settings changed: forget the art made so far (songs get the new art from the next one on). */
     private fun coverSettingsChanged() {
         artMemoryCache.clear()
-        SidArtContentProvider.artVersion++
+        val cfg = _config.value
+        SidArtContentProvider.setCoverSettings(cfg.carCover.ordinal, cfg.noPictureCover.ordinal)
     }
 
     fun findTrack(mediaId: String): PlayableTrack? =

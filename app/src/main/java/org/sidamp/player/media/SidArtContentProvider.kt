@@ -23,11 +23,22 @@ class SidArtContentProvider : ContentProvider() {
                 .authority("$packageName.art")
                 .appendPath("cover")
                 .appendQueryParameter("id", trackId)
-                .appendQueryParameter("v", artVersion.toString())
+                .appendQueryParameter("v", styleKey)
                 .build()
 
-        /** Bumped when the Car cover settings change, so the car fetches the new art instead of its cached copy. */
-        @Volatile var artVersion: Int = 0
+        /** Bump when the art's look changes, so no copy saved by an older version is ever shown again. */
+        private const val ART_STYLE = 3
+
+        /**
+         * The look of the art: [ART_STYLE] plus the Car cover settings. It is in the art's address and in its saved
+         * file's name, so a new look or a changed setting makes the car and the cache fetch new art.
+         */
+        @Volatile var styleKey: String = "$ART_STYLE-0-0"
+            private set
+
+        fun setCoverSettings(cover: Int, noPicture: Int) {
+            styleKey = "$ART_STYLE-$cover-$noPicture"
+        }
     }
 
     override fun onCreate(): Boolean = true
@@ -37,8 +48,11 @@ class SidArtContentProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         val ctx = context ?: return null
         val trackId = uri.getQueryParameter("id") ?: return null
-        val cacheDir = File(ctx.cacheDir, "sid_art").apply { mkdirs() }
-        val safeKey = sha1Hex(trackId)
+        // Art saved before the look was part of the file name (R2 and earlier) is never shown again.
+        File(ctx.cacheDir, "sid_art").takeIf { it.exists() }?.deleteRecursively()
+        val cacheDir = File(ctx.cacheDir, "sid_art_v$ART_STYLE").apply { mkdirs() }
+        val style = uri.getQueryParameter("v") ?: styleKey
+        val safeKey = sha1Hex("$trackId|$style")
         val cachedFile = File(cacheDir, "$safeKey.png")
 
         if (!cachedFile.exists() || cachedFile.length() == 0L) {
