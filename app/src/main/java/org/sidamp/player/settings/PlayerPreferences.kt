@@ -81,6 +81,19 @@ enum class AppTheme(val label: String) {
 }
 
 /** How song titles and artists written in capitals are shown (display only; files are never changed). */
+/** The album art Android Auto and the lock screen get. */
+enum class CarCover(val label: String) {
+    PICTURE("Picture"),
+    TITLE_CARD("Title card"),
+    BOTH("Both")
+}
+
+/** What a song without a picture shows there. */
+enum class NoPictureCover(val label: String) {
+    C64_COVER("C64 cover"),
+    TITLE_CARD("Title card")
+}
+
 enum class SongNameStyle(val label: String) {
     TITLE_CASE("Title Case"),
     AS_WRITTEN("As written")
@@ -96,6 +109,8 @@ data class SidAmpConfig(
     val lyricColorMode: LyricColorMode = LyricColorMode.MONOCHROME_WHITE,
     val lyricStyle: LyricStyle = LyricStyle.HIGHLIGHT,
     val songNameStyle: SongNameStyle = SongNameStyle.TITLE_CASE,
+    val carCover: CarCover = CarCover.PICTURE,
+    val noPictureCover: NoPictureCover = NoPictureCover.C64_COVER,
     val appTheme: AppTheme = AppTheme.MODERN,
     val favorites: Set<String> = emptySet(),
     val savedTreeUris: Set<String> = emptySet()
@@ -113,6 +128,8 @@ class PlayerPreferences(private val context: Context) {
         private val KEY_LYRIC_COLOR = stringPreferencesKey("lyric_color_mode")
         private val KEY_LYRIC_STYLE = stringPreferencesKey("lyric_style")
         private val KEY_SONG_NAMES = stringPreferencesKey("song_name_style")
+        private val KEY_CAR_COVER = stringPreferencesKey("car_cover")
+        private val KEY_NO_PICTURE = stringPreferencesKey("no_picture_cover")
         private val KEY_APP_THEME = stringPreferencesKey("app_theme")
         private val KEY_FAVORITES = stringSetPreferencesKey("favorites")
         private val KEY_SAVED_TREES = stringSetPreferencesKey("saved_trees")
@@ -199,6 +216,12 @@ class PlayerPreferences(private val context: Context) {
             songNameStyle = runCatching {
                 SongNameStyle.valueOf(prefs[KEY_SONG_NAMES] ?: SongNameStyle.TITLE_CASE.name)
             }.getOrDefault(SongNameStyle.TITLE_CASE),
+            carCover = runCatching {
+                CarCover.valueOf(prefs[KEY_CAR_COVER] ?: CarCover.PICTURE.name)
+            }.getOrDefault(CarCover.PICTURE),
+            noPictureCover = runCatching {
+                NoPictureCover.valueOf(prefs[KEY_NO_PICTURE] ?: NoPictureCover.C64_COVER.name)
+            }.getOrDefault(NoPictureCover.C64_COVER),
             appTheme = runCatching {
                 AppTheme.valueOf(prefs[KEY_APP_THEME] ?: AppTheme.MODERN.name)
             }.getOrDefault(AppTheme.MODERN),
@@ -241,6 +264,14 @@ class PlayerPreferences(private val context: Context) {
 
     suspend fun setAppTheme(theme: AppTheme) {
         context.sidAmpDataStore.edit { it[KEY_APP_THEME] = theme.name }
+    }
+
+    suspend fun setCarCover(value: CarCover) {
+        context.sidAmpDataStore.edit { it[KEY_CAR_COVER] = value.name }
+    }
+
+    suspend fun setNoPictureCover(value: NoPictureCover) {
+        context.sidAmpDataStore.edit { it[KEY_NO_PICTURE] = value.name }
     }
 
     suspend fun setSongNameStyle(style: SongNameStyle) {

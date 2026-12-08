@@ -320,7 +320,9 @@ private fun SidAmpAppContent(
                 onLyricFont = { scope.launch { repository.preferences.setLyricFontMode(it) } },
                 onLyricColor = { scope.launch { repository.preferences.setLyricColorMode(it) } },
                 onLyricStyle = { scope.launch { repository.preferences.setLyricStyle(it) } },
-                onTheme = { scope.launch { repository.preferences.setAppTheme(it) } }
+                onTheme = { scope.launch { repository.preferences.setAppTheme(it) } },
+                onCarCover = { scope.launch { repository.preferences.setCarCover(it) } },
+                onNoPicture = { scope.launch { repository.preferences.setNoPictureCover(it) } }
             )
             "about" -> ModernAboutScreen(onBack = { page = "settings" })
             else -> ModernLibraryScreen(

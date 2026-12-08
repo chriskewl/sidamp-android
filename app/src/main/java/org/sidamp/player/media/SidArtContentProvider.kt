@@ -23,7 +23,11 @@ class SidArtContentProvider : ContentProvider() {
                 .authority("$packageName.art")
                 .appendPath("cover")
                 .appendQueryParameter("id", trackId)
+                .appendQueryParameter("v", artVersion.toString())
                 .build()
+
+        /** Bumped when the Car cover settings change, so the car fetches the new art instead of its cached copy. */
+        @Volatile var artVersion: Int = 0
     }
 
     override fun onCreate(): Boolean = true

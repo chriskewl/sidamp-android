@@ -119,6 +119,8 @@ import org.sidamp.player.media.PlayableTrack
 import org.sidamp.player.media.SongRepository
 import org.sidamp.player.media.TrackSource
 import org.sidamp.player.settings.AppTheme
+import org.sidamp.player.settings.CarCover
+import org.sidamp.player.settings.NoPictureCover
 import org.sidamp.player.settings.ClockPreference
 import org.sidamp.player.settings.GapKillerMode
 import org.sidamp.player.settings.LyricColorMode
@@ -913,7 +915,9 @@ internal fun ModernSettingsScreen(
     onLyricFont: (LyricFontMode) -> Unit,
     onLyricColor: (LyricColorMode) -> Unit,
     onLyricStyle: (LyricStyle) -> Unit,
-    onTheme: (AppTheme) -> Unit
+    onTheme: (AppTheme) -> Unit,
+    onCarCover: (CarCover) -> Unit = {},
+    onNoPicture: (NoPictureCover) -> Unit = {}
 ) {
     var picker by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(ModernBg).statusBarsPadding()) {
@@ -957,6 +961,20 @@ internal fun ModernSettingsScreen(
             )
             NavRow("Music folders", when (config.savedTreeUris.size) { 0 -> "Add a folder"; 1 -> "1 folder · Add another"; else -> "${config.savedTreeUris.size} folders · Add another" }, onClick = onAddFolder)
             NavRow("Scan for new songs", "Look through your folders again", onClick = onRescan)
+
+            SectionLabel("Android Auto and lock screen")
+            SegRow(
+                "Cover", CarCover.entries, config.carCover, { it.label }, onCarCover,
+                when (config.carCover) {
+                    CarCover.PICTURE -> "The song's picture."
+                    CarCover.TITLE_CARD -> "The .MUS title card, even when the song has a picture."
+                    CarCover.BOTH -> "The .MUS title card above the picture."
+                }
+            )
+            SegRow(
+                "No picture", NoPictureCover.entries, config.noPictureCover, { it.label }, onNoPicture,
+                "What a song without a picture shows. Applies from the next song."
+            )
 
             SectionLabel("Lyrics")
             SegRow("Font", listOf(LyricFontMode.MODERN, LyricFontMode.C64), config.lyricFontMode, { if (it == LyricFontMode.C64) "C64" else "Modern" }, onLyricFont)

@@ -32,6 +32,10 @@ import org.sidamp.player.format.WdsLyricLine
 import org.sidamp.player.settings.PlayerPreferences
 import org.sidamp.player.settings.SidAmpConfig
 import org.sidamp.player.settings.SongNameStyle
+import org.sidamp.player.settings.CarCover
+import org.sidamp.player.settings.NoPictureCover
+import org.sidamp.player.ui.PetsciiCardRenderer
+import org.sidamp.player.format.WdsLyricLine
 import org.sidamp.player.format.DisplayNames
 import java.util.concurrent.ConcurrentHashMap
 
@@ -190,8 +194,10 @@ class SongRepository(val appContext: Context) {
             rescanLibrary(demos, cached, firstConfig.savedTreeUris)
 
             preferences.configFlow.collect { cfg ->
+                val coversChanged = _config.value.carCover != cfg.carCover || _config.value.noPictureCover != cfg.noPictureCover
                 _config.value = cfg
                 PlayableTrack.titleCaseNames = cfg.songNameStyle == SongNameStyle.TITLE_CASE
+                if (coversChanged) coverSettingsChanged()
                 for (uriStr in cfg.savedTreeUris) {
                     if (uriStr !in scannedTrees) runCatching { scanFolderTree(Uri.parse(uriStr), persist = false) }
                 }
@@ -647,14 +653,10 @@ class SongRepository(val appContext: Context) {
         val bestPic = bestPicture(sax)
         val picBmp = bestPic?.let { C64ArtRenderer.decodeSaxPicture(it) }
         val squareBmp = bestPic?.let { C64ArtRenderer.squareArt(it) }
-        val coverBmp = squareBmp ?: C64ArtRenderer.renderFallbackTitleCard(
-            context = appContext,
-            title = sax.tags["TI"] ?: track.title,
-            artist = sax.tags["AR"] ?: track.artist,
-            partCount = sax.declaredParts,
-            credits = musCredits
-        )
-        val png = C64ArtRenderer.bitmapToPngBytes(coverBmp)
+        val generated = generatedCover(sax, track, musCredits)
+        // The phone shows the picture or the generated cover; the car and lock screen follow the Car cover settings.
+        val coverBmp = squareBmp ?: generated
+        val png = C64ArtRenderer.bitmapToPngBytes(carArt(squareBmp, musCredits) { generated })
         artMemoryCache[track.id] = png
         ActiveSongDetails(
             trackId = track.id,
@@ -669,6 +671,52 @@ class SongRepository(val appContext: Context) {
         ).also { _activeDetails.value = it }
     }
 
+    private fun generatedCover(sax: SaxSong, track: PlayableTrack, musCredits: List<WdsLyricLine>) =
+        C64ArtRenderer.renderFallbackTitleCard(
+            context = appContext,
+            title = sax.tags["TI"] ?: track.title,
+            artist = sax.tags["AR"] ?: track.artist,
+            partCount = sax.declaredParts,
+            credits = musCredits
+        )
+
+    /**
+     * The art Android Auto and the lock screen get (Settings > Car cover): the picture's square, the .MUS title
+     * card, or the title card above the picture. A song without a picture gets the C64 cover or its title card
+     * (Settings > No picture); a song without title-card text gets the C64 cover.
+     */
+    private fun carArt(picture: Bitmap?, musCredits: List<WdsLyricLine>, generated: () -> Bitmap): Bitmap {
+        val cfg = _config.value
+        val card = if (musCredits.isNotEmpty()) runCatching { PetsciiCardRenderer.render(appContext, musCredits) }.getOrNull() else null
+        return when {
+            picture == null -> if (cfg.noPictureCover == NoPictureCover.TITLE_CARD && card != null) cardSquare(card, null) else generated()
+            card == null -> picture
+            cfg.carCover == CarCover.TITLE_CARD -> cardSquare(card, null)
+            cfg.carCover == CarCover.BOTH -> cardSquare(card, picture)
+            else -> picture
+        }
+    }
+
+    /** A 600 x 600 square: the title card across the width (sharp pixels), with [picture] below it or centered alone. */
+    private fun cardSquare(card: Bitmap, picture: Bitmap?): Bitmap {
+        val size = 600
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(out)
+        canvas.drawColor(android.graphics.Color.BLACK)
+        val paint = android.graphics.Paint().apply { isFilterBitmap = false; isAntiAlias = false }
+        val cardH = (card.height * size.toFloat() / card.width).toInt().coerceAtMost(if (picture != null) size / 2 else size)
+        val cardW = (card.width * cardH.toFloat() / card.height).toInt()
+        if (picture == null) {
+            val top = (size - cardH) / 2
+            canvas.drawBitmap(card, null, android.graphics.Rect((size - cardW) / 2, top, (size + cardW) / 2, top + cardH), paint)
+        } else {
+            canvas.drawBitmap(card, null, android.graphics.Rect((size - cardW) / 2, 0, (size + cardW) / 2, cardH), paint)
+            val p = size - cardH
+            canvas.drawBitmap(picture, null, android.graphics.Rect((size - p) / 2, cardH, (size + p) / 2, size), paint)
+        }
+        return out
+    }
+
     /** Spec order for Android: (online cover, not built yet), else the C64U picture (PU), else PI. */
     private fun bestPicture(sax: SaxSong) =
         sax.enhancedPicture?.takeIf { C64ArtRenderer.decodeRaw(it) != null } ?: sax.picture
@@ -680,17 +728,17 @@ class SongRepository(val appContext: Context) {
             runBlocking(Dispatchers.IO) {
                 val sax = track.loader()
                 val musCredits = sax.parts[1]?.let { PetsciiDecoder.decodeMusCredits(it) } ?: emptyList()
-                val bmp = bestPicture(sax)?.let { C64ArtRenderer.squareArt(it) }
-                    ?: C64ArtRenderer.renderFallbackTitleCard(
-                        context = appContext,
-                        title = sax.tags["TI"] ?: track.title,
-                        artist = sax.tags["AR"] ?: track.artist,
-                        partCount = sax.declaredParts,
-                        credits = musCredits
-                    )
+                val square = bestPicture(sax)?.let { C64ArtRenderer.squareArt(it) }
+                val bmp = carArt(square, musCredits) { generatedCover(sax, track, musCredits) }
                 C64ArtRenderer.bitmapToPngBytes(bmp).also { artMemoryCache[trackId] = it }
             }
         }.getOrNull()
+    }
+
+    /** Car cover settings changed: forget the art made so far (songs get the new art from the next one on). */
+    private fun coverSettingsChanged() {
+        artMemoryCache.clear()
+        SidArtContentProvider.artVersion++
     }
 
     fun findTrack(mediaId: String): PlayableTrack? =

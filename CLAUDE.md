@@ -89,6 +89,10 @@ Use American spelling everywhere, on-screen text included.
   Folders, Disks (Folders/Disks are album grids with the first song's cover). Names follow the Song names setting
   (`PlayableTrack.titleCaseNames`). Buttons: Favorite, SID chip, then shuffle and play mode, with our own icons
   (`res/drawable/ic_auto_*`).
+- Car and lock-screen art (Settings > Android Auto and lock screen, `SongRepository.carArt`): Cover = Picture
+  (default) / Title card / Both (the .MUS title card above the picture, one 600x600 square); No picture = C64 cover
+  (default) / Title card. A song without title-card text gets the C64 cover. The phone itself always shows the
+  picture or the C64 cover. Changing a setting bumps the art URI's `v`, so the car refetches.
 
 ## Pictures and Android Auto
 - Koala/Doodle are 160x200 double-wide pixels (320x200 on screen). Scale with sharp pixels (nearest neighbor).
