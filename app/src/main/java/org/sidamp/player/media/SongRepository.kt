@@ -35,7 +35,6 @@ import org.sidamp.player.settings.SongNameStyle
 import org.sidamp.player.settings.CarCover
 import org.sidamp.player.settings.NoPictureCover
 import org.sidamp.player.ui.PetsciiCardRenderer
-import org.sidamp.player.format.WdsLyricLine
 import org.sidamp.player.format.DisplayNames
 import java.util.concurrent.ConcurrentHashMap
 
