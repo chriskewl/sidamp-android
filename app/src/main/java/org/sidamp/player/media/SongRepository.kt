@@ -704,15 +704,18 @@ class SongRepository(val appContext: Context) {
         val canvas = android.graphics.Canvas(out)
         canvas.drawColor(android.graphics.Color.BLACK)
         val paint = android.graphics.Paint().apply { isFilterBitmap = false; isAntiAlias = false }
-        val cardH = (card.height * size.toFloat() / card.width).toInt().coerceAtMost(if (picture != null) size / 2 else size)
+        // The car zooms the art a little to fill its card and cuts the sides: keep the title card inside a margin.
+        val usable = size * 3 / 4
+        val cardH = (card.height * usable.toFloat() / card.width).toInt().coerceAtMost(if (picture != null) size / 2 else usable)
         val cardW = (card.width * cardH.toFloat() / card.height).toInt()
         if (picture == null) {
             val top = (size - cardH) / 2
             canvas.drawBitmap(card, null, android.graphics.Rect((size - cardW) / 2, top, (size + cardW) / 2, top + cardH), paint)
         } else {
-            canvas.drawBitmap(card, null, android.graphics.Rect((size - cardW) / 2, 0, (size + cardW) / 2, cardH), paint)
-            val p = size - cardH
-            canvas.drawBitmap(picture, null, android.graphics.Rect((size - p) / 2, cardH, (size + p) / 2, size), paint)
+            val top = size / 16
+            canvas.drawBitmap(card, null, android.graphics.Rect((size - cardW) / 2, top, (size + cardW) / 2, top + cardH), paint)
+            val p = size - cardH - top
+            canvas.drawBitmap(picture, null, android.graphics.Rect((size - p) / 2, top + cardH, (size + p) / 2, size), paint)
         }
         return out
     }

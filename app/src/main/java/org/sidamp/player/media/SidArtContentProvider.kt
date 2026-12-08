@@ -27,7 +27,7 @@ class SidArtContentProvider : ContentProvider() {
                 .build()
 
         /** Bump when the art's look changes, so no copy saved by an older version is ever shown again. */
-        private const val ART_STYLE = 3
+        private const val ART_STYLE = 4
 
         /**
          * The look of the art: [ART_STYLE] plus the Car cover settings. It is in the art's address and in its saved
