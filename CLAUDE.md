@@ -8,7 +8,7 @@ Chris tests on his phone and in Android Auto; you can't run the app here, so say
 Use American spelling everywhere, on-screen text included.
 
 ## Releases
-- `app/build.gradle.kts` holds `versionName` (now `1.0R2`) and `versionCode`; bump both for a release.
+- `app/build.gradle.kts` holds `versionName` (now `1.0R3`) and `versionCode`; bump both for a release.
 - Pushing a tag matching `v*` or `1.*` runs `.github/workflows/build-release.yml`: it builds the signed APK and
   AAB and publishes a GitHub release (a pre-release for R/RC tags). Chris asks for "a cut"; you bump, commit,
   tag and push.
