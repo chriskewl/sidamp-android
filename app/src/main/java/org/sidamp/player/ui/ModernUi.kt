@@ -428,7 +428,8 @@ internal fun ModernLibraryScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)
             ) {
-                Text("Updating library…", color = ModernText3, fontSize = 13.sp)
+                val found by repository.scanFound.collectAsState()
+                Text(if (found > 0) "Updating library… $found songs" else "Updating library…", color = ModernText3, fontSize = 13.sp)
                 Spacer(Modifier.width(12.dp))
                 LinearProgressIndicator(
                     color = C64Yellow, trackColor = ModernTrack,
@@ -839,7 +840,9 @@ internal fun PlayerSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = ModernSheetBg,
-        dragHandle = null
+        dragHandle = null,
+        // Full height, but below Android's status bar (clock, battery), never under it.
+        modifier = Modifier.statusBarsPadding()
     ) {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.background(ModernPlayerBg).padding(top = 10.dp)) {
@@ -1040,7 +1043,7 @@ internal fun ModernSettingsScreen(
     }
 
     if (picker != null) {
-        ModalBottomSheet(onDismissRequest = { picker = null }, containerColor = ModernPlayerBg) {
+        ModalBottomSheet(onDismissRequest = { picker = null }, containerColor = ModernPlayerBg, modifier = Modifier.statusBarsPadding()) {
             Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
                 if (picker == "folders") {
                     PickerTitle("Music folders", "Remove takes a folder out of SIDAmp. The files stay on your phone.")

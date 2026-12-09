@@ -185,6 +185,10 @@ class SongRepository(val appContext: Context) {
     // Starting up counts as a fresh scan (init rescans), so coming back to the app doesn't start a second one.
     @Volatile private var lastScanAt = System.currentTimeMillis()
 
+    private val _scanFound = MutableStateFlow(0)
+    /** Songs found so far by the scan that is running. */
+    val scanFound: StateFlow<Int> = _scanFound.asStateFlow()
+
     private val _savedFiles = MutableStateFlow<Set<String>>(emptySet())
     /** Single files added with "Add a file" (not in a music folder). */
     val savedFiles: StateFlow<Set<String>> = _savedFiles.asStateFlow()
@@ -202,16 +206,22 @@ class SongRepository(val appContext: Context) {
             SidArtContentProvider.setCoverSettings(firstConfig.carCover.ordinal, firstConfig.noPictureCover.ordinal)
             refreshSavedFiles()
 
-            // 1) Instant start: the library index from last time (no folder scanning).
+            // 1) Instant start: the library index from last time (no folder scanning). The app opens right
+            //    away, even with nothing indexed yet; the Library shows "Updating library…" while it scans.
             val cached = runCatching { readLibraryIndex() }.getOrNull().orEmpty()
-            if (cached.isNotEmpty()) {
-                setLibrary(demos + cached)
-                _libraryReady.value = true
-            }
+            setLibrary(demos + cached)
+            _libraryReady.value = true
+
+            // Settings changes (Remove a folder, covers, names...) must apply at once, even during a long scan.
+            scannedTrees.addAll(firstConfig.savedTreeUris)
+            launch { followConfig() }
 
             // 2) Refresh quietly: rescan saved folders and files, add new songs, drop removed ones.
-            rescanLibrary(demos, cached, firstConfig.savedTreeUris)
+            runCatching { rescanLibrary(demos, cached, firstConfig.savedTreeUris) }
+        }
+    }
 
+    private suspend fun followConfig() {
             preferences.configFlow.collect { cfg ->
                 val coversChanged = _config.value.carCover != cfg.carCover || _config.value.noPictureCover != cfg.noPictureCover
                 _config.value = cfg
@@ -221,7 +231,6 @@ class SongRepository(val appContext: Context) {
                     if (uriStr !in scannedTrees) runCatching { scanFolderTree(Uri.parse(uriStr), persist = false) }
                 }
             }
-        }
     }
 
     /**
@@ -234,12 +243,14 @@ class SongRepository(val appContext: Context) {
         treeUris: Set<String> = _config.value.savedTreeUris
     ): ScanResult = withContext(Dispatchers.IO) {
         _scanning.value = true
+        _scanFound.value = 0
         try {
             val before = _tracks.value.filter { it.source !is TrackSource.Demo }.map { it.id }.toSet()
             val fresh = mutableListOf<PlayableTrack>()
             for (uriStr in treeUris) {
                 scannedTrees.add(uriStr)
-                runCatching { collectTree(Uri.parse(uriStr)) }
+                val foundBefore = fresh.size
+                runCatching { collectTree(Uri.parse(uriStr)) { n -> _scanFound.value = foundBefore + n } }
                     .onSuccess { fresh += it }
                     .onFailure {
                         // A folder that is gone loses its songs; one that can't be read right now keeps them.
@@ -481,18 +492,19 @@ class SongRepository(val appContext: Context) {
     }
 
     /** Scans a saved folder into songs, without adding them to the library. */
-    private fun collectTree(treeUri: Uri): List<PlayableTrack> {
+    private fun collectTree(treeUri: Uri, onProgress: (Int) -> Unit = {}): List<PlayableTrack> {
         val rootDoc = DocumentFile.fromTreeUri(appContext, treeUri) ?: error("Folder not readable: $treeUri")
         if (!rootDoc.canRead()) error("Folder not readable: $treeUri")
         val discovered = mutableListOf<PlayableTrack>()
-        walkDocumentFolder(rootDoc, rootDoc.name ?: "Music Folder", discovered)
+        walkDocumentFolder(rootDoc, rootDoc.name ?: "Music Folder", discovered, onProgress)
         return discovered
     }
 
     private fun walkDocumentFolder(
         folder: DocumentFile,
         folderLabel: String,
-        out: MutableList<PlayableTrack>
+        out: MutableList<PlayableTrack>,
+        onProgress: (Int) -> Unit = {}
     ) {
         val children = folder.listFiles()
         val byLowerName = children.filter { it.isFile && it.name != null }
@@ -504,7 +516,8 @@ class SongRepository(val appContext: Context) {
 
         for (child in children) {
             if (child.isDirectory) {
-                walkDocumentFolder(child, "${folderLabel}/${child.name ?: "Subfolder"}", out)
+                walkDocumentFolder(child, "${folderLabel}/${child.name ?: "Subfolder"}", out, onProgress)
+                onProgress(out.size)
                 continue
             }
             val name = child.name ?: continue
