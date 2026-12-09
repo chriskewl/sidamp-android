@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import android.provider.DocumentsContract
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import kotlinx.coroutines.CoroutineScope
@@ -244,13 +245,14 @@ class SongRepository(val appContext: Context) {
     ): ScanResult = withContext(Dispatchers.IO) {
         _scanning.value = true
         _scanFound.value = 0
+        newFolderStamps.clear()
         try {
             val before = _tracks.value.filter { it.source !is TrackSource.Demo }.map { it.id }.toSet()
             val fresh = mutableListOf<PlayableTrack>()
             for (uriStr in treeUris) {
                 scannedTrees.add(uriStr)
                 val foundBefore = fresh.size
-                runCatching { collectTree(Uri.parse(uriStr)) { n -> _scanFound.value = foundBefore + n } }
+                runCatching { collectTree(Uri.parse(uriStr), cached) { n -> _scanFound.value = foundBefore + n } }
                     .onSuccess { fresh += it }
                     .onFailure {
                         // A folder that is gone loses its songs; one that can't be read right now keeps them.
@@ -266,6 +268,7 @@ class SongRepository(val appContext: Context) {
                         }
                     }
             }
+            folderStamps = HashMap(newFolderStamps)
             val demoIds = demos.map { it.id }.toSet()
             val songs = fresh.filter { it.id !in demoIds }.distinctBy { it.id }
             setLibrary(demos + songs)
@@ -492,23 +495,89 @@ class SongRepository(val appContext: Context) {
     }
 
     /** Scans a saved folder into songs, without adding them to the library. */
-    private fun collectTree(treeUri: Uri, onProgress: (Int) -> Unit = {}): List<PlayableTrack> {
+    private fun collectTree(
+        treeUri: Uri,
+        cached: List<PlayableTrack> = emptyList(),
+        onProgress: (Int) -> Unit = {}
+    ): List<PlayableTrack> {
         val rootDoc = DocumentFile.fromTreeUri(appContext, treeUri) ?: error("Folder not readable: $treeUri")
         if (!rootDoc.canRead()) error("Folder not readable: $treeUri")
         val discovered = mutableListOf<PlayableTrack>()
-        walkDocumentFolder(rootDoc, rootDoc.name ?: "Music Folder", discovered, onProgress)
+        val tree = treeUri.toString()
+        val reuse = ScanReuse(
+            cachedByFolder = cached.filter { it.id.startsWith(tree) }.groupBy { it.folderLabel },
+            oldStamps = folderStamps
+        )
+        walkDocumentFolder(treeUri, rootDoc.uri, rootDoc.name ?: "Music Folder", discovered, onProgress, reuse)
         return discovered
     }
 
+    /** What a rescan may reuse: last scan's songs by folder, and each folder's fingerprint from then. */
+    private class ScanReuse(val cachedByFolder: Map<String, List<PlayableTrack>>, val oldStamps: Map<String, String>)
+
+    /** One entry of a folder, from a single query for the whole folder (fast; DocumentFile asks per field). */
+    private class Doc(val uri: Uri, val name: String?, val isDirectory: Boolean, val size: Long, val modified: Long) {
+        val isFile get() = !isDirectory
+    }
+
+    private fun listChildren(treeUri: Uri, folderUri: Uri): List<Doc> {
+        val parentId = DocumentsContract.getDocumentId(folderUri)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+        val cols = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED
+        )
+        val out = mutableListOf<Doc>()
+        appContext.contentResolver.query(childrenUri, cols, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0) ?: continue
+                out += Doc(
+                    uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id),
+                    name = c.getString(1),
+                    isDirectory = c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR,
+                    size = if (c.isNull(3)) 0L else c.getLong(3),
+                    modified = if (c.isNull(4)) 0L else c.getLong(4)
+                )
+            }
+        }
+        return out
+    }
+
+    /** Bump when the way songs are read from files changes, so a rescan reads every folder again. */
+    private val SCAN_RULES = 1
+
+    /** Fingerprints of scanned folders (their files' names, sizes and dates), kept with the library index. */
+    @Volatile private var folderStamps: Map<String, String> = emptyMap()
+    private val newFolderStamps = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     private fun walkDocumentFolder(
-        folder: DocumentFile,
+        treeUri: Uri,
+        folderUri: Uri,
         folderLabel: String,
         out: MutableList<PlayableTrack>,
-        onProgress: (Int) -> Unit = {}
+        onProgress: (Int) -> Unit = {},
+        reuse: ScanReuse? = null
     ) {
-        val children = folder.listFiles()
-        val byLowerName = children.filter { it.isFile && it.name != null }
-            .associateBy { it.name!!.lowercase() }
+        val children = listChildren(treeUri, folderUri)
+        val files = children.filter { it.isFile && it.name != null }
+        val byLowerName = files.associateBy { it.name!!.lowercase() }
+
+        // Nothing in this folder changed since the last scan: keep its songs as they were, without reading them.
+        val stamp = "s$SCAN_RULES:" + files.sortedBy { it.name }.joinToString("|") { "${it.name}:${it.size}:${it.modified}" }.hashCode()
+        newFolderStamps[folderUri.toString()] = stamp
+        val unchanged = reuse?.oldStamps?.get(folderUri.toString()) == stamp
+        val kept = if (unchanged) reuse?.cachedByFolder?.get(folderLabel).orEmpty() else emptyList()
+        if (unchanged && kept.isNotEmpty()) {
+            out.addAll(kept)
+            for (child in children) if (child.isDirectory) {
+                walkDocumentFolder(treeUri, child.uri, "${folderLabel}/${child.name ?: "Subfolder"}", out, onProgress, reuse)
+                onProgress(out.size)
+            }
+            return
+        }
         // cgsc-indexer's tags for this folder's loose .MUS songs (read only; never written here).
         val csvRows: Map<String, IndexCsv.Song> = byLowerName[IndexCsv.FILE_NAME]?.let { doc ->
             runCatching { appContext.contentResolver.openInputStream(doc.uri)?.use { IndexCsv.parse(it.readBytes()) } }.getOrNull()
@@ -516,7 +585,7 @@ class SongRepository(val appContext: Context) {
 
         for (child in children) {
             if (child.isDirectory) {
-                walkDocumentFolder(child, "${folderLabel}/${child.name ?: "Subfolder"}", out, onProgress)
+                walkDocumentFolder(treeUri, child.uri, "${folderLabel}/${child.name ?: "Subfolder"}", out, onProgress, reuse)
                 onProgress(out.size)
                 continue
             }
@@ -928,7 +997,9 @@ class SongRepository(val appContext: Context) {
                 arr.put(o)
             }
             val tmp = java.io.File(indexFile.parentFile, indexFile.name + ".tmp")
-            tmp.writeText(org.json.JSONObject().put("version", 1).put("songs", arr).toString())
+            val stamps = org.json.JSONObject()
+            folderStamps.forEach { (k, v) -> stamps.put(k, v) }
+            tmp.writeText(org.json.JSONObject().put("version", 1).put("songs", arr).put("folders", stamps).toString())
             tmp.renameTo(indexFile)
         }
     }
@@ -937,6 +1008,9 @@ class SongRepository(val appContext: Context) {
         if (!indexFile.exists()) return emptyList()
         val root = org.json.JSONObject(indexFile.readText())
         if (root.optInt("version") != 1) return emptyList()
+        root.optJSONObject("folders")?.let { f ->
+            folderStamps = buildMap { f.keys().forEach { k -> put(k, f.getString(k)) } }
+        }
         val arr = root.getJSONArray("songs")
         val out = ArrayList<PlayableTrack>(arr.length())
         for (i in 0 until arr.length()) {
