@@ -898,16 +898,12 @@ class SongRepository(val appContext: Context) {
      * when it came out (SD, else read from the title card). "2 SID · Stereo · DC Star · Feb 1988".
      */
     fun nowPlayingLine(details: ActiveSongDetails): String {
-        val sax = details.saxSong
-        val parts = sax.declaredParts
-        val bits = mutableListOf(if (parts >= 2) "$parts SID · Stereo" else "1 SID")
-        // "STEREO SID BY DC STARR" (a title-card line) -> "DC Starr": just the name.
-        sax.tags["AN"]?.trim()?.takeIf { it.isNotEmpty() }
-            ?.let { an -> Regex("\\bBY\\s+(.+)$", RegexOption.IGNORE_CASE).find(an)?.groupValues?.get(1)?.trim() ?: an }
-            ?.let { bits += DisplayNames.show(it, PlayableTrack.titleCaseNames) }
-        val sd = sax.tags["SD"]?.let { SidDate.normalize(it) }
-            ?: SidDate.fromCard(details.musCredits.map { it.plainText })
-        sd?.let { bits += SidDate.display(it) }
+        // The SID arranger comes first: they made this rendition (Chris: "they are the star here too").
+        val parts = details.saxSong.declaredParts
+        val bits = mutableListOf<String>()
+        SongCredits.arranger(details)?.let { bits += "SID by $it" }
+        SongCredits.sidDate(details)?.let { bits += it }
+        bits += if (parts >= 2) "$parts SID · Stereo" else "1 SID"
         return bits.joinToString(" · ")
     }
 
@@ -1106,4 +1102,20 @@ class SongRepository(val appContext: Context) {
             }
         }
     }
+}
+
+/** Who arranged a song for the SID, and when: shown wherever the song plays (phone, car, lock screen). */
+object SongCredits {
+    /** The arranger's name from AN ("STEREO SID BY DC STARR" -> "DC Starr"), or null. */
+    fun arranger(details: ActiveSongDetails): String? =
+        details.saxSong.tags["AN"]?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { an -> Regex("\\bBY\\s+(.+)$", RegexOption.IGNORE_CASE).find(an)?.groupValues?.get(1)?.trim() ?: an }
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { DisplayNames.show(it, PlayableTrack.titleCaseNames) }
+
+    /** The SID date as shown ("Sep 1992"): the SD tag, else read from the .MUS title card; or null. */
+    fun sidDate(details: ActiveSongDetails): String? =
+        (details.saxSong.tags["SD"]?.let { SidDate.normalize(it) }
+            ?: SidDate.fromCard(details.musCredits.map { it.plainText }))
+            ?.let { SidDate.display(it) }
 }

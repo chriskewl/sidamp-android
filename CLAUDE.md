@@ -93,8 +93,10 @@ Use American spelling everywhere, on-screen text included.
   (default) / Title card / Both (the .MUS title card above the picture, one 600x600 square); No picture = C64 cover
   (default) / Title card. A song without title-card text gets the C64 cover. The phone itself always shows the
   picture or the C64 cover. Changing a setting bumps the art URI's `v`, so the car refetches.
-- Now Playing's third line (car, lock screen; `SongRepository.nowPlayingLine`): "2 SID · Stereo · <AN arranger> ·
-  <SD SID date, e.g. Feb 1988>" (Chris, 2026-12-09: the arranger who made the rendition matters, the date is a time
+- The SID arranger is always credited where a song plays (Chris: "they are the star here too"; `SongCredits`):
+  car/lock screen subtitle "<artist> · SID by <AN> · <SD date> · 2 SID · Stereo" (`SongRepository.nowPlayingLine`),
+  and a yellow "SID by <AN> · <date>" line under the artist on the phone's Now Playing. Earlier wording:
+  "2 SID · Stereo · <AN arranger> · <SD SID date, e.g. Feb 1988>" (Chris, 2026-12-09: the arranger who made the rendition matters, the date is a time
   capsule). SD = the .SAX tag (spec of 2026-12-09: YYYY-MM or YYYY), else read from the .MUS title card (`SidDate`).
 
 ## Pictures and Android Auto

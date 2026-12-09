@@ -1,5 +1,6 @@
 package org.sidamp.player.ui
 
+import org.sidamp.player.media.SongCredits
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.asPaddingValues
@@ -724,6 +725,11 @@ internal fun ModernNowPlaying(
                     Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Song info", tint = Color.White, modifier = Modifier.size(22.dp))
                 }
                 if (artist.isNotBlank()) Text(artist, fontSize = 15.sp, color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // The SID arranger, always credited: they made this rendition.
+                val credit = details?.let { d ->
+                    listOfNotNull(SongCredits.arranger(d)?.let { "SID by $it" }, SongCredits.sidDate(d)).joinToString(" · ")
+                }.orEmpty()
+                if (credit.isNotEmpty()) Text(credit, fontSize = 14.sp, color = C64Yellow, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             RoundIconButton(
                 if (isFavorite) Icons.Default.Star else Icons.Outlined.StarBorder,
