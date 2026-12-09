@@ -21,8 +21,8 @@ Use American spelling everywhere, on-screen text included.
 ## Formats
 - **.MUS / .STR / .WDS** (Compute!'s Sidplayer, as collected in the CGSC): .MUS = SID 1 (voices 1-3), .STR =
   SID 2 (voices 4-6), .WDS = lyrics, advanced by the song's FLG commands.
-- **.SAX** (SIDAmp's one-file song): the spec is `docs/SAX-FORMAT.md` (Chris exports
-  updates from "SIDAmp .SAX File Format Spec"). Header `SAX`, format 1, minimum reader 1, header size 6; then sections of 2 letters + 2-byte
+- **.SAX** (SIDAmp's one-file song): the spec is `docs/SAX-FORMAT.md`, a copy of the master in sidamp-cbm
+  (`docs/SAX-FORMAT.md` on GitHub); re-copy it when Chris says the spec changed. Header `SAX`, format 1, minimum reader 1, header size 6; then sections of 2 letters + 2-byte
   length + value, ending with `EN`. `PT` parts 1-8 = .MUS, .STR, .SA3-.SA8 (each byte for byte, load address
   included). `FL` bits 0-2 = parts - 1, bits 3-4 = video (01 PAL, 10 NTSC), bit 5 = has lyrics. `WD` = the
   .WDS. `PI` = picture: type byte (1 Koala 10,003 bytes, 2 Doodle 9,218), then a **crop byte** (square album
