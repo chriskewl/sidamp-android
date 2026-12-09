@@ -1,6 +1,0 @@
-Release Candidate 3 (1.0R3) of SIDAmp for Android:
-- New look: Modern and Retro themes (C64 font and the C64 edition's PETSCII buttons), new library, player and settings.
-- Android Auto: tabs, album grids, our own buttons, covers, arranger and SID date on Now Playing.
-- Reads cgsc-indexer's index.csv: tags, lengths and pictures for loose .MUS songs.
-- Faster rescans that drop deleted songs; remove folders in Settings.
-- .SAX: picture crop byte and SID date (SD).
