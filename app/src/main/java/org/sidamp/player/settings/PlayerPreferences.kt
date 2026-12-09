@@ -286,6 +286,18 @@ class PlayerPreferences(private val context: Context) {
         }
     }
 
+    suspend fun removeSavedTreeUri(uriString: String) {
+        context.sidAmpDataStore.edit { prefs ->
+            prefs[KEY_SAVED_TREES] = (prefs[KEY_SAVED_TREES] ?: emptySet()) - uriString
+        }
+    }
+
+    suspend fun removeSavedFileUri(uriString: String) {
+        context.sidAmpDataStore.edit { prefs ->
+            prefs[KEY_SAVED_FILES] = (prefs[KEY_SAVED_FILES] ?: emptySet()) - uriString
+        }
+    }
+
     suspend fun addSavedTreeUri(uriString: String) {
         context.sidAmpDataStore.edit { prefs ->
             val cur = prefs[KEY_SAVED_TREES]?.toMutableSet() ?: mutableSetOf()

@@ -185,6 +185,10 @@ class SongRepository(val appContext: Context) {
     // Starting up counts as a fresh scan (init rescans), so coming back to the app doesn't start a second one.
     @Volatile private var lastScanAt = System.currentTimeMillis()
 
+    private val _savedFiles = MutableStateFlow<Set<String>>(emptySet())
+    /** Single files added with "Add a file" (not in a music folder). */
+    val savedFiles: StateFlow<Set<String>> = _savedFiles.asStateFlow()
+
     private val _tempoStep = MutableStateFlow(5) // 1..9, 5 = 100% normal speed (matches C64 SIDAmp)
     val tempoStep: StateFlow<Int> = _tempoStep.asStateFlow()
 
@@ -196,6 +200,7 @@ class SongRepository(val appContext: Context) {
             _config.value = firstConfig
             PlayableTrack.titleCaseNames = firstConfig.songNameStyle == SongNameStyle.TITLE_CASE
             SidArtContentProvider.setCoverSettings(firstConfig.carCover.ordinal, firstConfig.noPictureCover.ordinal)
+            refreshSavedFiles()
 
             // 1) Instant start: the library index from last time (no folder scanning).
             val cached = runCatching { readLibraryIndex() }.getOrNull().orEmpty()
@@ -263,6 +268,30 @@ class SongRepository(val appContext: Context) {
             _scanning.value = false
         }
     }
+
+    /**
+     * Takes a music folder (or a single file) out of SIDAmp: forgets it, gives back the permission to read it and
+     * drops its songs. The files themselves stay on the phone.
+     */
+    suspend fun removeSource(uriStr: String, isFolder: Boolean) = withContext(Dispatchers.IO) {
+        if (isFolder) preferences.removeSavedTreeUri(uriStr) else preferences.removeSavedFileUri(uriStr)
+        scannedTrees.remove(uriStr)
+        runCatching {
+            appContext.contentResolver.releasePersistableUriPermission(
+                Uri.parse(uriStr), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        synchronized(tracksLock) {
+            _tracks.value = _tracks.value.filterNot { t ->
+                if (isFolder) t.id.startsWith(uriStr) else t.id == uriStr || t.id.startsWith("$uriStr#")
+            }
+        }
+        saveLibraryIndex()
+        _savedFiles.value = preferences.readSavedFileUris()
+    }
+
+
+    suspend fun refreshSavedFiles() { _savedFiles.value = preferences.readSavedFileUris() }
 
     /** True when the file or folder no longer exists (deleted or moved), not merely unreadable for now. */
     private fun isGone(uri: Uri, tree: Boolean): Boolean = runCatching {
@@ -369,7 +398,7 @@ class SongRepository(val appContext: Context) {
                     android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }.isSuccess
-            if (kept) preferences.addSavedFileUri(uri.toString())
+            if (kept) { preferences.addSavedFileUri(uri.toString()); refreshSavedFiles() }
         }
         val added = collectSingle(uri)
         addOrReplaceTracks(added)

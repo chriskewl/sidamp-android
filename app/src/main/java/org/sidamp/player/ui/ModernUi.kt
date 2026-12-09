@@ -1,5 +1,6 @@
 package org.sidamp.player.ui
 
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.LinearProgressIndicator
 import android.content.Intent
@@ -925,6 +926,9 @@ internal fun ModernSettingsScreen(
     onRescan: () -> Unit,
     scanning: Boolean = false,
     lastScan: SongRepository.ScanResult? = null,
+    tracks: List<PlayableTrack> = emptyList(),
+    savedFiles: Set<String> = emptySet(),
+    onRemoveSource: (uri: String, isFolder: Boolean) -> Unit = { _, _ -> },
     onSidModel: (SidModel) -> Unit,
     onClock: (ClockPreference) -> Unit,
     onStereo: (Float) -> Unit,
@@ -978,7 +982,12 @@ internal fun ModernSettingsScreen(
                 "Song names", SongNameStyle.entries, config.songNameStyle, { it.label }, onSongNames,
                 "Names in capitals are shown as \"Runnin' Down a Dream\". Files and title cards are never changed."
             )
-            NavRow("Music folders", when (config.savedTreeUris.size) { 0 -> "Add a folder"; 1 -> "1 folder · Add another"; else -> "${config.savedTreeUris.size} folders · Add another" }, onClick = onAddFolder)
+            NavRow(
+                "Music folders",
+                when (config.savedTreeUris.size) { 0 -> "Add a folder"; 1 -> "1 folder"; else -> "${config.savedTreeUris.size} folders" } +
+                    if (savedFiles.isNotEmpty()) " · ${savedFiles.size} single file${if (savedFiles.size == 1) "" else "s"}" else "",
+                onClick = { if (config.savedTreeUris.isEmpty() && savedFiles.isEmpty()) onAddFolder() else picker = "folders" }
+            )
             NavRow(
                 "Rescan folders",
                 when {
@@ -1033,7 +1042,21 @@ internal fun ModernSettingsScreen(
     if (picker != null) {
         ModalBottomSheet(onDismissRequest = { picker = null }, containerColor = ModernPlayerBg) {
             Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
-                if (picker == "gap") {
+                if (picker == "folders") {
+                    PickerTitle("Music folders", "Remove takes a folder out of SIDAmp. The files stay on your phone.")
+                    config.savedTreeUris.sorted().forEach { uri ->
+                        val count = tracks.count { it.id.startsWith(uri) }
+                        SourceLine(sourceName(uri), "$count song${if (count == 1) "" else "s"}") { onRemoveSource(uri, true) }
+                    }
+                    if (savedFiles.isNotEmpty()) {
+                        Text("Single files", color = ModernText3, fontSize = 13.sp, modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
+                        savedFiles.sorted().forEach { uri ->
+                            val count = tracks.count { it.id == uri || it.id.startsWith("$uri#") }
+                            SourceLine(sourceName(uri), "$count song${if (count == 1) "" else "s"}") { onRemoveSource(uri, false) }
+                        }
+                    }
+                    NavRow("Add a folder", "Pick another folder of songs", trailing = Icons.Default.Add) { picker = null; onAddFolder() }
+                } else if (picker == "gap") {
                     PickerTitle("Song endings", "What happens after the last note, before the next song.")
                     GapKillerMode.entries.forEach { m ->
                         RadioLine(gapLabel(m), gapDetail(m), m == config.gapKillerMode) { onGapKiller(m); picker = null }
@@ -1045,6 +1068,35 @@ internal fun ModernSettingsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** "primary:Music/CGSC/DC Star" -> "Music/CGSC/DC Star" (the folder or file as the phone names it). */
+private fun sourceName(uri: String): String {
+    val decoded = android.net.Uri.decode(uri)
+    val path = decoded.substringAfterLast("/tree/").substringAfterLast("/document/").substringAfter(':', decoded)
+    return path.ifBlank { decoded.substringAfterLast('/') }
+}
+
+@Composable
+private fun SourceLine(name: String, detail: String, onRemove: () -> Unit) {
+    var confirm by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+    ) {
+        Icon(Icons.Default.Folder, null, tint = ModernText3)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, color = Color.White, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(detail, color = ModernText3, fontSize = 13.sp)
+        }
+        if (confirm) {
+            TextButton(onClick = { confirm = false }) { Text("Keep", color = ModernText2) }
+            TextButton(onClick = { confirm = false; onRemove() }) { Text("Remove", color = Color(0xFFFF7A7A)) }
+        } else {
+            TextButton(onClick = { confirm = true }) { Text("Remove", color = ModernText2) }
         }
     }
 }
