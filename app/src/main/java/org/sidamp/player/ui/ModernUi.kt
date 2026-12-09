@@ -1,5 +1,7 @@
 package org.sidamp.player.ui
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.safeDrawing
@@ -642,6 +644,8 @@ internal fun ModernNowPlaying(
     Column(
         Modifier
             .fillMaxSize()
+            // The player lies over the Library: catch every tap here, so none reaches a song row underneath.
+            .pointerInput(Unit) { detectTapGestures { } }
             .background(ModernPlayerBg)
             .statusBarsPadding()
             .navigationBarsPadding()
