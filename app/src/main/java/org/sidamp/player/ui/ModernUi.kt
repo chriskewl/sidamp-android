@@ -1,5 +1,6 @@
 package org.sidamp.player.ui
 
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.only
@@ -841,15 +842,16 @@ internal fun PlayerSheet(
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     LaunchedEffect(initialTab) { tab = initialTab }
+    // The sheet opens in its own window; measure the status bar and camera cutout here, in the app's window,
+    // and keep the sheet's header below them.
+    val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = ModernSheetBg,
-        dragHandle = null,
-        // Full height, but below Android's status bar (clock, battery), never under it.
-        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+        dragHandle = null
     ) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(ModernPlayerBg).padding(top = topInset)) {
             Column(Modifier.background(ModernPlayerBg).padding(top = 10.dp)) {
                 Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(rs(2.dp)).background(Color(0x4DFFFFFF)))
                 if (currentTrack != null) {
@@ -1048,7 +1050,7 @@ internal fun ModernSettingsScreen(
     }
 
     if (picker != null) {
-        ModalBottomSheet(onDismissRequest = { picker = null }, containerColor = ModernPlayerBg, modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+        ModalBottomSheet(onDismissRequest = { picker = null }, containerColor = ModernPlayerBg) {
             Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
                 if (picker == "folders") {
                     PickerTitle("Music folders", "Remove takes a folder out of SIDAmp. The files stay on your phone.")
