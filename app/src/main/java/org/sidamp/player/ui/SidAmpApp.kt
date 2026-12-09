@@ -197,6 +197,7 @@ private fun SidAmpAppContent(
     val liveVoices by repository.liveVoices.collectAsState()
     val tempoStep by repository.tempoStep.collectAsState()
     val scope = rememberCoroutineScope()
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val context = LocalContext.current
 
     // Portrait: the Library is home; Now Playing opens over it; Settings and About are pages of their own.
@@ -316,7 +317,19 @@ private fun SidAmpAppContent(
                 lastScan = repository.lastScan.collectAsState().value,
                 tracks = tracks,
                 savedFiles = repository.savedFiles.collectAsState().value,
-                onRemoveSource = { uri, isFolder -> scope.launch { runCatching { repository.removeSource(uri, isFolder) } } },
+                onRemoveSource = { uri, isFolder ->
+                    scope.launch {
+                        val result = runCatching { repository.removeSource(uri, isFolder) }
+                        android.widget.Toast.makeText(
+                            appContext,
+                            result.fold(
+                                { if (isFolder) "Folder removed" else "File removed" },
+                                { "Couldn't remove it: ${it.javaClass.simpleName} ${it.message ?: ""}".trim() }
+                            ),
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
                 onSidModel = { scope.launch { repository.preferences.setSidModel(it) } },
                 onClock = { scope.launch { repository.preferences.setClockPreference(it) } },
                 onStereo = { scope.launch { repository.preferences.setStereoSeparation(it) } },
