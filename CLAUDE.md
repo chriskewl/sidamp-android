@@ -109,10 +109,13 @@ Use American spelling everywhere, on-screen text included.
 - `ROLLCALL8.SAX` (in `test-songs/`, attached to test releases, and built into debug builds as the third song via
   `app/src/debug/assets/demo/SAX Roll Call 8.sax`; release builds don't carry it): 8 parts, 10 bars of 120 ticks (20 s at 60 calls/s). Bar k = part k alone (C4 E4 G4 C5 E5 G5
   C6 E6, pulse), alternating left/right; bars 9-10 = all eight as a C major chord. Already plays right here.
+  Updated 2026-12-09: now carries `MX` 01 02 03 03 01 02 00 00 (parts 3-4 center, 7-8 default) and AN Claude.
+  A test file only: never one of the built-in demos (Chris, 2026-12-09).
 - Built-in demos (`app/src/main/assets/demo/`, in this order at the top of the playlist): `SIDAmp Anthem.sax` and
   `Johnny B Goode.sax` (re-saved with LN in player calls; flagged NTSC).
 - `SIDAMPANTHEM.SAX` (Chris's anthem, fixed .STR; built-in demo 1): stereo + lyrics + Koala (DJ Wags, PI crop byte 1 =
-  left, where he sits); all six voices end together at tick 3840.
+  left, where he sits); all six voices end together at tick 3840. Updated 2026-12-09: LN 3840, ME 3816; AN Mr. Meeseeks.
+- `JOHNNYBGOODE.SAX` (built-in demo 2), updated 2026-12-09: AN Jerry Roth (DrJ5), SY Chris Kewl, LN 9840, lyrics.
 - The nine .SAX test songs (CHERRYBOMB, DIEDINYOUR, FASTCAR, GYPSY, HAZYSHADEOF, HERECOMES, IGETWEAK,
   JOHNNYBGOODE, VAN HALEN) - mono and stereo, most with lyrics. `FASTCAR.SAX` no longer carries a picture
   (removed 2026-12-06; its old PI had no crop byte).
