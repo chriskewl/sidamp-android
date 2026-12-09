@@ -462,7 +462,12 @@ internal fun KeyboardMode(
     details: ActiveSongDetails,
     voices: List<VoiceTelemetry>,
     positionMs: Long,
-    durationMs: Long
+    durationMs: Long,
+    /**
+     * The portrait player's art box: no title line (the title is right under the art), keyboards across the whole
+     * width with real piano proportions (white keys about 6 times as long as wide), centered (Chris, 2026-12-09).
+     */
+    portrait: Boolean = false
 ) {
     val song = details.saxSong
     val partNumbers = song.parts.keys.sorted()
@@ -485,10 +490,16 @@ internal fun KeyboardMode(
         if (byPart) PartColors[(partOf(v) - 1).coerceIn(0, PartColors.lastIndex)] else voiceColor(v.voiceNumber)
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 16.dp), contentAlignment = Alignment.TopCenter) {
-        val kbHeight = ((maxHeight - 90.dp) / sides.size - 40.dp).coerceIn(48.dp, 120.dp)
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
+    BoxWithConstraints(
+        Modifier.fillMaxSize().padding(horizontal = if (portrait) 14.dp else 40.dp, vertical = 16.dp),
+        contentAlignment = if (portrait) Alignment.Center else Alignment.TopCenter
+    ) {
+        val kbHeight = if (portrait) {
+            // 42 white keys (6 octaves) across the width; each key ~1:6, as on a real piano.
+            (maxWidth / 42 * 6.2f).coerceAtMost((maxHeight - 50.dp * sides.size) / sides.size)
+        } else ((maxHeight - 90.dp) / sides.size - 40.dp).coerceIn(48.dp, 120.dp)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (portrait) 18.dp else 12.dp)) {
+            if (!portrait) Text(
                 "$title  ·  ${timeText(positionMs, durationMs)}",
                 fontFamily = C64MonoFontFamily, fontSize = 13.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis
             )

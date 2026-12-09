@@ -712,7 +712,7 @@ internal fun ModernNowPlaying(
                     bordered = false
                 )
                 else -> Box(Modifier.fillMaxSize().padding(8.dp)) {
-                    KeyboardMode(track, details, liveVoices, positionMs, durationMs)
+                    KeyboardMode(track, details, liveVoices, positionMs, durationMs, portrait = true)
                 }
             }
         }
