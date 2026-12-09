@@ -1,5 +1,7 @@
 package org.sidamp.player.ui
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.LinearProgressIndicator
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -416,6 +418,21 @@ internal fun ModernLibraryScreen(
                     }
                 }
                 RoundIconButton(Icons.Default.Settings, "Settings", onClick = onOpenSettings)
+            }
+        }
+        // While the folders are rescanned (at start, on coming back, or from Settings): say so.
+        val scanning by repository.scanning.collectAsState()
+        if (scanning) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)
+            ) {
+                Text("Updating library…", color = ModernText3, fontSize = 13.sp)
+                Spacer(Modifier.width(12.dp))
+                LinearProgressIndicator(
+                    color = C64Yellow, trackColor = ModernTrack,
+                    modifier = Modifier.weight(1f).height(3.dp)
+                )
             }
         }
         // Filter chips
@@ -906,6 +923,8 @@ internal fun ModernSettingsScreen(
     onOpenAbout: () -> Unit,
     onAddFolder: () -> Unit,
     onRescan: () -> Unit,
+    scanning: Boolean = false,
+    lastScan: SongRepository.ScanResult? = null,
     onSidModel: (SidModel) -> Unit,
     onClock: (ClockPreference) -> Unit,
     onStereo: (Float) -> Unit,
@@ -960,7 +979,15 @@ internal fun ModernSettingsScreen(
                 "Names in capitals are shown as \"Runnin' Down a Dream\". Files and title cards are never changed."
             )
             NavRow("Music folders", when (config.savedTreeUris.size) { 0 -> "Add a folder"; 1 -> "1 folder · Add another"; else -> "${config.savedTreeUris.size} folders · Add another" }, onClick = onAddFolder)
-            NavRow("Scan for new songs", "Look through your folders again", onClick = onRescan)
+            NavRow(
+                "Rescan folders",
+                when {
+                    scanning -> "Scanning…"
+                    lastScan != null -> "${lastScan.songs} songs · ${lastScan.added} new · ${lastScan.removed} removed"
+                    else -> "Find new songs and drop ones you deleted"
+                },
+                onClick = { if (!scanning) onRescan() }
+            )
 
             SectionLabel("Android Auto and lock screen")
             SegRow(

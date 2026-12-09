@@ -110,6 +110,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Songs may have been added or deleted while the app was away: rescan if the last scan is a few minutes old.
+        SidLibraryHub.get(this).rescanIfStale()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

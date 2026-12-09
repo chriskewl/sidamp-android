@@ -174,6 +174,17 @@ class SongRepository(val appContext: Context) {
     private val _liveVoices = MutableStateFlow<List<VoiceTelemetry>>(emptyList())
     val liveVoices: StateFlow<List<VoiceTelemetry>> = _liveVoices.asStateFlow()
 
+    data class ScanResult(val songs: Int, val added: Int, val removed: Int)
+
+    private val _scanning = MutableStateFlow(false)
+    /** True while the library is being rescanned. */
+    val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
+    private val _lastScan = MutableStateFlow<ScanResult?>(null)
+    /** What the last rescan found. */
+    val lastScan: StateFlow<ScanResult?> = _lastScan.asStateFlow()
+    // Starting up counts as a fresh scan (init rescans), so coming back to the app doesn't start a second one.
+    @Volatile private var lastScanAt = System.currentTimeMillis()
+
     private val _tempoStep = MutableStateFlow(5) // 1..9, 5 = 100% normal speed (matches C64 SIDAmp)
     val tempoStep: StateFlow<Int> = _tempoStep.asStateFlow()
 
@@ -216,23 +227,54 @@ class SongRepository(val appContext: Context) {
         demos: List<PlayableTrack> = _tracks.value.filter { it.source is TrackSource.Demo },
         cached: List<PlayableTrack> = _tracks.value.filter { it.source != null && it.source !is TrackSource.Demo },
         treeUris: Set<String> = _config.value.savedTreeUris
-    ) = withContext(Dispatchers.IO) {
-        val fresh = mutableListOf<PlayableTrack>()
-        for (uriStr in treeUris) {
-            scannedTrees.add(uriStr)
-            runCatching { collectTree(Uri.parse(uriStr)) }
-                .onSuccess { fresh += it }
-                .onFailure { fresh += cached.filter { t -> t.id.startsWith(uriStr) } }
+    ): ScanResult = withContext(Dispatchers.IO) {
+        _scanning.value = true
+        try {
+            val before = _tracks.value.filter { it.source !is TrackSource.Demo }.map { it.id }.toSet()
+            val fresh = mutableListOf<PlayableTrack>()
+            for (uriStr in treeUris) {
+                scannedTrees.add(uriStr)
+                runCatching { collectTree(Uri.parse(uriStr)) }
+                    .onSuccess { fresh += it }
+                    .onFailure {
+                        // A folder that is gone loses its songs; one that can't be read right now keeps them.
+                        if (!isGone(Uri.parse(uriStr), tree = true)) fresh += cached.filter { t -> t.id.startsWith(uriStr) }
+                    }
+            }
+            for (uriStr in preferences.readSavedFileUris()) {
+                runCatching { collectSingle(Uri.parse(uriStr)) }
+                    .onSuccess { fresh += it }
+                    .onFailure {
+                        if (!isGone(Uri.parse(uriStr), tree = false)) {
+                            fresh += cached.filter { t -> t.id == uriStr || t.id.startsWith("$uriStr#") }
+                        }
+                    }
+            }
+            val demoIds = demos.map { it.id }.toSet()
+            val songs = fresh.filter { it.id !in demoIds }.distinctBy { it.id }
+            setLibrary(demos + songs)
+            _libraryReady.value = true
+            saveLibraryIndex()
+            lastScanAt = System.currentTimeMillis()
+            val after = songs.map { it.id }.toSet()
+            ScanResult(songs = after.size, added = (after - before).size, removed = (before - after).size)
+                .also { _lastScan.value = it }
+        } finally {
+            _scanning.value = false
         }
-        for (uriStr in preferences.readSavedFileUris()) {
-            runCatching { collectSingle(Uri.parse(uriStr)) }
-                .onSuccess { fresh += it }
-                .onFailure { fresh += cached.filter { t -> t.id == uriStr || t.id.startsWith("$uriStr#") } }
-        }
-        val demoIds = demos.map { it.id }.toSet()
-        setLibrary(demos + fresh.filter { it.id !in demoIds }.distinctBy { it.id })
-        _libraryReady.value = true
-        saveLibraryIndex()
+    }
+
+    /** True when the file or folder no longer exists (deleted or moved), not merely unreadable for now. */
+    private fun isGone(uri: Uri, tree: Boolean): Boolean = runCatching {
+        val doc = if (tree) DocumentFile.fromTreeUri(appContext, uri) else DocumentFile.fromSingleUri(appContext, uri)
+        doc == null || !doc.exists()
+    }.getOrDefault(false)
+
+
+    /** Rescans when the app comes back to the screen, if the last scan is a few minutes old. */
+    fun rescanIfStale() {
+        if (_scanning.value || System.currentTimeMillis() - lastScanAt < 3 * 60_000L) return
+        scope.launch { runCatching { rescanLibrary() } }
     }
 
     private val thumbCache = object : LinkedHashMap<String, Bitmap>(64, 0.75f, true) {
