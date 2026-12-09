@@ -3,8 +3,9 @@ package org.sidamp.player.format
 /**
  * The .SAX `SD` tag (SID date): when the SID arrangement came out, as `YYYY-MM`, or `YYYY` when only the year
  * is known (spec, "Dates"). Read from a title card when the song has no typed SD: month names, abbreviations,
- * misspellings and numbers all count; a full date keeps only month and year; two-digit years '80-'99 are 19xx and
- * '00-'79 are 20xx (spec, cutoff 1980);
+ * misspellings and numbers all count; a full date keeps only month and year; a two-digit year is 20xx if that year
+ * has already come, otherwise 19xx ("10/10/11" is 2011-10, "(C) '58" is 1958); a date before 1980 read from a card
+ * is flagged (probably the original song's year, see [isSuspect]);
  * Halloween = 10, Christmas = 12. No month is made up.
  */
 object SidDate {
@@ -66,8 +67,17 @@ object SidDate {
         return null
     }
 
-    /** Spec: '80-'99 are 1980-1999, '00-'79 are 2000-2079 ("10/10/11" is 2011-10). Cutoff 1980 (was 1985). */
-    private fun twoDigit(n: Int): Int = if (n >= 80) 1900 + n else 2000 + n
+    /** Spec: 20xx if that year has already come, otherwise 19xx ("10/10/11" is 2011, "'58" is 1958). */
+    private fun twoDigit(n: Int): Int {
+        val thisYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        return if (2000 + n <= thisYear) 2000 + n else 1900 + n
+    }
+
+    /**
+     * A SID date before 1980, read from a title card: flagged by the spec as probably the original song's year
+     * (Sidplayer arrangements come later), so players don't credit the arrangement with it.
+     */
+    fun isSuspect(sd: String): Boolean = sd.take(4).toIntOrNull()?.let { it < 1980 } ?: false
 
     private fun year(s: String): Int? = when (s.length) {
         2 -> twoDigit(s.toInt())

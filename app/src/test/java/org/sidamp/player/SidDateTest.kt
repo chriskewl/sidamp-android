@@ -37,14 +37,19 @@ class SidDateTest {
         assertNull(SidDate.normalize("SOMETIME"))
     }
 
-    @Test fun twoDigitYearsBefore85AreThe2000s() {
+    @Test fun twoDigitYearsAre20xxOnlyIfThatYearHasCome() {
+        val yy = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) % 100
         assertEquals("2011-10", SidDate.fromCard(listOf("10/10/11")))
+        assertEquals("1958", SidDate.fromCard(listOf("(C) '58")))
         assertEquals("1987-03", SidDate.fromCard(listOf("MARCH '87")))
-        assertEquals("2004-06", SidDate.normalize("6/04"))
+        assertEquals("%04d-01".format(2000 + yy), SidDate.normalize("1/%02d".format(yy)))
+        assertEquals("%04d-01".format(1900 + yy + 1), SidDate.normalize("1/%02d".format(yy + 1)))
         assertEquals("1985-01", SidDate.normalize("1/85"))
-        assertEquals("1982-07", SidDate.normalize("7/82"))
-        assertEquals("1980-01", SidDate.normalize("1/80"))
-        assertEquals("2079-01", SidDate.normalize("1/79"))
+    }
+
+    @Test fun datesBefore1980AreSuspect() {
+        assertEquals(true, SidDate.isSuspect("1958"))
+        assertEquals(false, SidDate.isSuspect("1987-03"))
     }
 
     @Test fun display() {

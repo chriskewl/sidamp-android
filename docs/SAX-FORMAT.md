@@ -1,13 +1,13 @@
 # SIDAmp .SAX File Format Spec
 
-Dec 3, 2026 · @Chris · Draft for sign-off
+Draft, December 2026 · by Chris Kewl · part of SIDAmp. Copied from sidamp-cbm/docs/SAX-FORMAT.md (the master copy; keep in step).
 
 ## Overview
 
 A .SAX file is one Sidplayer song in one file: the .MUS, the .STR (stereo), up to six more parts for more SIDs (.SA3-.SA8), the .WDS (lyrics), the tags and the timing, packed in typed sections that any reader can skip. It is the same bytes on a disk image, an SD card or a PC, so a song can be copied, mailed or archived without losing its parts.
 
 - **SIDAmp** plays .SAX directly (reader in MAIN.OBJ, in the room the 12K song buffer freed), next to .MUS.
-- **SIDAMP STUDIO** packs .MUS/.STR/.WDS plus tags into .SAX, extracts them back, and opens a .SAX for editing.
+- **SIDAmp Studio** packs .MUS/.STR/.WDS plus tags into .SAX, extracts them back, and opens a .SAX for editing.
 - **The PC tool (1.1)** reads and writes .SAX, converts .SAX to MP3/FLAC with an .LRC lyrics file and ID3 tags, and converts .SID to and from .SAX.
 
 Design rules: every part of the song is stored byte-for-byte as its own file would be, so extracting gives identical .MUS/.STR/.WDS files; a reader skips any section it doesn't know; the header says which reader version a file needs.
@@ -24,7 +24,7 @@ A .SAX file is a 6-byte header followed by sections, ending with an EN section. 
 | 5 | 1 | $06 | Header size: readers skip to this offset for the first section |
 | 6 | ... | sections | Type, length, value, repeated until EN |
 
-All numbers are little-endian (low byte first), as on the C64. Text is PETSCII.
+All numbers are little-endian (low byte first), as on the C64. Tag text is plain ASCII (see Tags).
 
 ## Section format
 
@@ -78,26 +78,37 @@ PT part 1 is the only required section; everything else is optional.
 | AN | Arranger (SIDranged by) | TPE4 |
 | SY | Synced by (who timed the lyrics) | TXXX "SYNCED BY" |
 
-A player tick is one call of the music player. Sidplayer runs the music on its own CIA timer, not on the video frame, so the player is called 60 times a second on both PAL and NTSC. Three bytes cover over 3 days of playing time. A PC tool gets seconds by dividing by 60. (Revised 2026-12-06: the first draft said 50 a second on PAL.)
+**Dates.** RD and SD use ISO 8601 with dashes, so they sort as plain text.
 
-Dates. RD and SD use ISO 8601 with dashes, so they sort correctly as plain text. RD is the day the file was packaged (YYYY-MM-DD). SD is when the SID arrangement came out: YYYY-MM, or YYYY alone when the source gives only a year (no month is made up). YR is the original song's year. Players may display SD any way they like, such as 03/1987 or MARCH 1987. Reading a title card: month names, abbreviations, misspellings and numbers all count; a full date keeps only month and year; two-digit years '80-'99 are 19xx and '00-'79 are 20xx ("10/10/11" is SD 2011-10; cutoff 1980, was 1985); Halloween = 10, Christmas = 12; the .MUS title card wins over the .WDS; a typed SD is never overwritten.
+- **RD:** the day the file was packaged, YYYY-MM-DD.
+- **SD:** when the SID arrangement came out, YYYY-MM, or YYYY when only the year is known. No month is made up.
+- **YR:** the original song's year.
+- **Reading a title card:**
+    - Month names, abbreviations, misspellings and numbers all count; a full date keeps only month and year.
+    - A two-digit year is 20xx if that year has already come, otherwise 19xx: "10/10/11" is 2011-10, "(C) '58" is 1958.
+    - Halloween = 10, Christmas = 12.
+    - The .MUS title card wins over the .WDS.
+    - An SD before 1980 is filled in but flagged, since it is probably the original song's year.
+    - A typed SD is never overwritten.
+- **Display:** players may show SD any way they like, such as 03/1987 or MARCH 1987.
+
+A player tick is one call of the music player. Sidplayer runs the music on its own CIA timer, not on the video frame, so the player is called 60 times a second on both PAL and NTSC. Three bytes cover over 3 days of playing time. A PC tool gets seconds by dividing by 60. (Revised 2026-12-06: the first draft said 50 a second on PAL.)
 
 ## Pictures and album art (proposal, not final)
 
-A .SAX can carry two pictures, one per kind, each in its own section: PI for every C64 and PU for the C64U. A reader skips the kind it can't show without opening it. (Proposed 2026-12-06.)
-
-- **Crop byte (album art):** the byte after the type says where players that show square art take the square from: 0 = middle (default), 1 = left, 2 = right; other values reserved. Files made before 1.0 that have no crop byte are re-saved with the tools; no reader handles the old layout. On a Koala the square is 200 x 200 on screen (100 Koala pixels across); a centered square leaves 60 screen pixels on each side.
-- **PU pixel layout:** rows top to bottom, 192 bytes a row (384 pixels), 256 rows. Each byte holds two pixels: the left pixel in the high nibble, the right in the low nibble. Each nibble is a color index 0-15: the standard C64 colors for type 128, the file's own palette for type 129. Type 129's palette is 48 bytes after the pixels: 16 colors, each as red, green, blue, one byte each (0-255), color 0 first.
-- **Order:** the pictures go last, as WD, PI, PU, EN. The C64 reads only what it needs and closes the file: a stock C64 stops after PI, a C64U after PU. Big pictures never cross the serial bus for a machine that can't show them.
+A .SAX can carry two pictures, one per kind, each in its own section: PI for every C64 and PU for the C64U. A reader skips the kind it can't show without opening it.
 
 | Section | Holds | Size | Shown by |
 | --- | --- | --- | --- |
 | PI | Classic picture: type byte (1 Koala, 2 Doodle), crop byte, then the picture file byte for byte | Koala 10,003 bytes, Doodle 9,218 | Every C64; Android and Desktop as a fallback |
 | PU | C64U enhanced picture: type byte (128 full screen, 129 full screen plus its own 16-color palette), crop byte, then the picture | 384 x 256, 4 bits a pixel: 49,152 bytes, plus 48 bytes of palette for type 129 | SIDAmp C64U edition; Android and Desktop as a fallback |
 
-- **Which picture a player uses:** Android and Desktop use an online cover if the user allows lookups (MusicBrainz / CoverArt Archive from the TI and AR tags), else a crop of PU, else a crop of PI. The SIDAmp C64U edition uses PU, else PI. A stock C64 uses PI only.
-- **No modern image section (JPG/PNG).** Most CGSC songs are covers of commercial songs, so their real album art is copyrighted and should not travel inside the file. Art drawn for the C64 is new work. Android and Desktop can fetch real covers at play time instead. Readers already skip unknown sections, so a cover section can still be added in a later format version.
-- **Keeping pictures:** any writer that saves a .SAX copies PI and PU through unchanged. Adding or changing pictures belongs in the Desktop tool.
+- **Crop byte (album art):** the byte after the type says where players that show square art take the square from: 0 = middle (default), 1 = left, 2 = right; other values reserved. On a Koala the square is 200 x 200 on screen (100 Koala pixels across); a centered square leaves 60 screen pixels on each side.
+- **PU pixel layout:** rows top to bottom, 192 bytes a row (384 pixels), 256 rows. Each byte holds two pixels: the left pixel in the high nibble, the right in the low nibble. Each nibble is a color index 0-15: the standard C64 colors for type 128, the file's own palette for type 129. Type 129's palette is 48 bytes after the pixels: 16 colors, each as red, green, blue, one byte each (0-255), color 0 first.
+- **Order:** the pictures go last, as WD, PI, PU, EN. The C64 reads only what it needs and closes the file: a stock C64 stops after PI, a C64U after PU.
+- **Which picture a player uses:** players on phones and PCs may use an online cover if the user allows lookups, else a crop of PU, else a crop of PI. The SIDAmp C64U edition uses PU, else PI. A stock C64 uses PI only.
+- **No modern image section (JPG/PNG).** Most CGSC songs are covers of commercial songs, so their real album art is copyrighted and should not travel inside the file. Art drawn for the C64 is new work. Readers already skip unknown sections, so a cover section can still be added in a later format version.
+- **Keeping pictures:** any writer that saves a .SAX copies PI and PU through unchanged.
 
 ## Compatibility and versioning
 
@@ -119,7 +130,7 @@ Old players keep playing new files, and new players play every old file, as long
 - Skips any section it doesn't know.
 - Caches a .SAX in the REU like a .MUS.
 
-**SIDAMP STUDIO**
+**SIDAmp Studio**
 
 - **Pack:** writes NAME.SAX from NAME.MUS/.STR/.SA3-.SA8/.WDS plus the tags and timing it knows (title card, song length, music end, video system).
 - **Extract:** writes the loose files back out, byte-identical; the tags are not kept in those files.

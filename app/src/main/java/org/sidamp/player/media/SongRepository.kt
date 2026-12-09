@@ -1116,6 +1116,7 @@ object SongCredits {
     /** The SID date as shown ("Sep 1992"): the SD tag, else read from the .MUS title card; or null. */
     fun sidDate(details: ActiveSongDetails): String? =
         (details.saxSong.tags["SD"]?.let { SidDate.normalize(it) }
-            ?: SidDate.fromCard(details.musCredits.map { it.plainText }))
+            // Read from the card: a date before 1980 is probably the original song's year (spec), so leave it out.
+            ?: SidDate.fromCard(details.musCredits.map { it.plainText })?.takeUnless { SidDate.isSuspect(it) })
             ?.let { SidDate.display(it) }
 }
