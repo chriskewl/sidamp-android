@@ -488,10 +488,24 @@ class SongRepository(val appContext: Context) {
             preferences.addSavedTreeUri(treeUri.toString())
         }
 
-        val discovered = collectTree(treeUri)
-        addOrReplaceTracks(discovered)
-        saveLibraryIndex()
-        discovered.size
+        // Show it like any rescan: "Updating library… N songs" in the Library, "Scanning…" in Settings.
+        _scanning.value = true
+        _scanFound.value = 0
+        try {
+            val before = _tracks.value.map { it.id }.toSet()
+            val discovered = collectTree(treeUri) { n -> _scanFound.value = n }
+            addOrReplaceTracks(discovered)
+            folderStamps = folderStamps + newFolderStamps
+            saveLibraryIndex()
+            val added = discovered.count { it.id !in before }
+            _lastScan.value = ScanResult(
+                songs = _tracks.value.count { it.source !is TrackSource.Demo },
+                added = added, removed = 0
+            )
+            discovered.size
+        } finally {
+            _scanning.value = false
+        }
     }
 
     /** Scans a saved folder into songs, without adding them to the library. */

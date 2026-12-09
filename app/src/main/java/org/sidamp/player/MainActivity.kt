@@ -62,7 +62,8 @@ class MainActivity : ComponentActivity() {
                 if (treeUri != null) {
                     scope.launch {
                         val added = repository.scanFolderTree(treeUri, persist = true)
-                        if (added > 0) {
+                        // Fill the queue only when nothing is queued yet; never interrupt a song that's playing.
+                        if (added > 0 && (mediaController?.mediaItemCount ?: 0) == 0) {
                             val tracks = repository.tracks.value
                             val favs = repository.config.value.favorites
                             mediaController?.setMediaItems(
