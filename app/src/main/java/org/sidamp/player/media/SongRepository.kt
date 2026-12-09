@@ -242,7 +242,9 @@ class SongRepository(val appContext: Context) {
      */
     suspend fun thumbnailFor(track: PlayableTrack): Bitmap = withContext(Dispatchers.IO) {
         synchronized(thumbCache) { thumbCache[track.id] }?.let { return@withContext it }
-        val pic = if (track.isSax) runCatching { bestPicture(track.loader()) }.getOrNull() else null
+        // .SAX files carry their picture; a loose .MUS gets one from its folder's index.csv (PIC).
+        val hasPic = track.isSax || (track.source as? TrackSource.MusFiles)?.picUri != null
+        val pic = if (hasPic) runCatching { bestPicture(track.loader()) }.getOrNull() else null
         val full = pic?.let { C64ArtRenderer.squareArt(it) }
             ?: C64ArtRenderer.renderFallbackTitleCard(appContext, track.title, track.artist, track.declaredParts, emptyList())
         val small = Bitmap.createScaledBitmap(full, 144, 144, false)
