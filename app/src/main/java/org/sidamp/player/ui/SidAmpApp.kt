@@ -679,7 +679,7 @@ internal fun SongInfoList(details: ActiveSongDetails?) {
                     if (details.musCredits.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "ORIGINAL .MUS PETSCII TITLE CARD",
+                            ".MUS PETSCII TITLE CARD",
                             color = C64Cyan,
                             fontFamily = C64MonoFontFamily,
                             fontSize = 12.sp,
