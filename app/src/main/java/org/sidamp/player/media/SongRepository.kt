@@ -1116,7 +1116,10 @@ object SongCredits {
     /** The SID date as shown ("Sep 1992"): the SD tag, else read from the .MUS title card; or null. */
     fun sidDate(details: ActiveSongDetails): String? =
         (details.saxSong.tags["SD"]?.let { SidDate.normalize(it) }
-            // Read from the card: a date before 1980 is probably the original song's year (spec), so leave it out.
-            ?: SidDate.fromCard(details.musCredits.map { it.plainText })?.takeUnless { SidDate.isSuspect(it) })
+            ?: SidDate.fromCard(details.musCredits.map { it.plainText }))
+            // A date before 1980 is probably the original song's year (spec). Files can't tell a typed SD from one
+            // filled in from the card, so, like cgsc-indexer, any SD before 1980 is flagged: the credit line leaves
+            // it out (the Info tab still lists it, marked).
+            ?.takeUnless { SidDate.isSuspect(it) }
             ?.let { SidDate.display(it) }
 }

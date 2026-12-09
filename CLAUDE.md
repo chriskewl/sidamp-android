@@ -98,6 +98,8 @@ Use American spelling everywhere, on-screen text included.
   and a yellow "SID by <AN> · <date>" line under the artist on the phone's Now Playing. Earlier wording:
   "2 SID · Stereo · <AN arranger> · <SD SID date, e.g. Feb 1988>" (Chris, 2026-12-09: the arranger who made the rendition matters, the date is a time
   capsule). SD = the .SAX tag (spec of 2026-12-09: YYYY-MM or YYYY), else read from the .MUS title card (`SidDate`).
+  Any SD before 1980 (typed, CSV or card: files can't tell them apart) is flagged, as cgsc-indexer does: left out of
+  the credit line, shown with "⚠ before 1980" on the Info tab. Two-digit years: 20xx if that year has come, else 19xx.
 
 ## Pictures and Android Auto
 - Koala/Doodle are 160x200 double-wide pixels (320x200 on screen). Scale with sharp pixels (nearest neighbor).

@@ -670,7 +670,9 @@ internal fun SongInfoList(details: ActiveSongDetails?) {
                                 InfoPair("Mix (MX)", mixText)
                             }
                             for ((code, value) in details.saxSong.tags) {
-                                val shown = if (code == "SD") SidDate.normalize(value)?.let { SidDate.display(it) } ?: value else value
+                                val shown = if (code == "SD") SidDate.normalize(value)?.let { sd ->
+                                    SidDate.display(sd) + if (SidDate.isSuspect(sd)) "  ⚠ before 1980" else ""
+                                } ?: value else value
                                 InfoPair(SaxParser.TAG_LABELS[code] ?: code, shown)
                             }
                             details.saxSong.writer?.let { InfoPair("Made With (WR)", it) }
