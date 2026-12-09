@@ -1,5 +1,7 @@
 package org.sidamp.player.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import org.sidamp.player.media.SongCredits
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -813,9 +815,36 @@ internal fun ModernNowPlaying(
         }
 
         Spacer(Modifier.weight(1f))
-        // Pull-up handle and tabs
-        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(rs(2.dp)).background(Color(0x4DFFFFFF)))
+        // Pull-up handle and tabs: swipe up here (or tap the handle) to open the sheet at Up next.
+        val density = LocalDensity.current
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp)
+                .pointerInput(Unit) {
+                    var pulled = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { pulled = 0f },
+                        onVerticalDrag = { change, dy ->
+                            pulled += dy
+                            if (pulled < -with(density) { 32.dp.toPx() }) {
+                                pulled = Float.NEGATIVE_INFINITY / 2 // open once per swipe
+                                change.consume()
+                                onOpenSheet(SheetTab.UP_NEXT)
+                            }
+                        }
+                    )
+                }
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .size(width = 72.dp, height = 20.dp)
+                    .clickable(role = Role.Button) { onOpenSheet(SheetTab.UP_NEXT) }
+            ) {
+                Box(Modifier.width(36.dp).height(4.dp).clip(rs(2.dp)).background(Color(0x4DFFFFFF)))
+            }
             Row(Modifier.fillMaxWidth()) {
                 SheetTab.entries.forEach { tab ->
                     Box(
