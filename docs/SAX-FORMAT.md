@@ -80,13 +80,14 @@ PT part 1 is the only required section; everything else is optional.
 
 A player tick is one call of the music player. Sidplayer runs the music on its own CIA timer, not on the video frame, so the player is called 60 times a second on both PAL and NTSC. Three bytes cover over 3 days of playing time. A PC tool gets seconds by dividing by 60. (Revised 2026-12-06: the first draft said 50 a second on PAL.)
 
-Dates. RD and SD use ISO 8601 with dashes, so they sort correctly as plain text. RD is the day the file was packaged (YYYY-MM-DD). SD is when the SID arrangement came out: YYYY-MM, or YYYY alone when the source gives only a year (no month is made up). YR is the original song's year. Players may display SD any way they like, such as 03/1987 or MARCH 1987. Reading a title card: month names, abbreviations, misspellings and numbers all count; a full date keeps only month and year; two-digit years are 19xx; Halloween = 10, Christmas = 12; the .MUS title card wins over the .WDS; a typed SD is never overwritten.
+Dates. RD and SD use ISO 8601 with dashes, so they sort correctly as plain text. RD is the day the file was packaged (YYYY-MM-DD). SD is when the SID arrangement came out: YYYY-MM, or YYYY alone when the source gives only a year (no month is made up). YR is the original song's year. Players may display SD any way they like, such as 03/1987 or MARCH 1987. Reading a title card: month names, abbreviations, misspellings and numbers all count; a full date keeps only month and year; two-digit years are 19xx, or 20xx when 19xx would fall before 1985 (Sidplayer songs start around 1985), so '85-'99 are 1985-1999 and '00 to the current year are 2000s ("10/10/11" is SD 2011-10); Halloween = 10, Christmas = 12; the .MUS title card wins over the .WDS; a typed SD is never overwritten.
 
 ## Pictures and album art (proposal, not final)
 
 A .SAX can carry two pictures, one per kind, each in its own section: PI for every C64 and PU for the C64U. A reader skips the kind it can't show without opening it. (Proposed 2026-12-06.)
 
 - **Crop byte (album art):** the byte after the type says where players that show square art take the square from: 0 = middle (default), 1 = left, 2 = right; other values reserved. Files made before 1.0 that have no crop byte are re-saved with the tools; no reader handles the old layout. On a Koala the square is 200 x 200 on screen (100 Koala pixels across); a centered square leaves 60 screen pixels on each side.
+- **PU pixel layout:** rows top to bottom, 192 bytes a row (384 pixels), 256 rows. Each byte holds two pixels: the left pixel in the high nibble, the right in the low nibble. Each nibble is a color index 0-15: the standard C64 colors for type 128, the file's own palette for type 129. Type 129's palette is 48 bytes after the pixels: 16 colors, each as red, green, blue, one byte each (0-255), color 0 first.
 - **Order:** the pictures go last, as WD, PI, PU, EN. The C64 reads only what it needs and closes the file: a stock C64 stops after PI, a C64U after PU. Big pictures never cross the serial bus for a machine that can't show them.
 
 | Section | Holds | Size | Shown by |

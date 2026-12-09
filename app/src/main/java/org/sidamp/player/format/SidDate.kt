@@ -3,7 +3,8 @@ package org.sidamp.player.format
 /**
  * The .SAX `SD` tag (SID date): when the SID arrangement came out, as `YYYY-MM`, or `YYYY` when only the year
  * is known (spec, "Dates"). Read from a title card when the song has no typed SD: month names, abbreviations,
- * misspellings and numbers all count; a full date keeps only month and year; two-digit years are 19xx;
+ * misspellings and numbers all count; a full date keeps only month and year; two-digit years are 19xx, or 20xx
+ * when 19xx would fall before 1985 (Sidplayer songs start around 1985: '85-'99 = 1985-1999, '00-'84 = 2000s);
  * Halloween = 10, Christmas = 12. No month is made up.
  */
 object SidDate {
@@ -57,16 +58,19 @@ object SidDate {
             }
             val month = monthIn(line)
             val yr = YEAR4.find(line)?.groupValues?.get(1)?.toInt()
-                ?: YEAR_APOS.find(line)?.groupValues?.get(1)?.let { 1900 + it.toInt() }
+                ?: YEAR_APOS.find(line)?.groupValues?.get(1)?.let { twoDigit(it.toInt()) }
                 ?: if (month != null) Regex("(?<![0-9])([0-9]{2})(?![0-9])").find(line.substringAfter(monthWord(line) ?: ""))
-                    ?.groupValues?.get(1)?.let { 1900 + it.toInt() } else null
+                    ?.groupValues?.get(1)?.let { twoDigit(it.toInt()) } else null
             if (yr != null) return if (month != null) "%04d-%02d".format(yr, month) else "%04d".format(yr)
         }
         return null
     }
 
+    /** Spec 2026-12-09: 19xx, or 20xx when 19xx would fall before 1985 ("10/10/11" is 2011-10). */
+    private fun twoDigit(n: Int): Int = if (1900 + n >= 1985) 1900 + n else 2000 + n
+
     private fun year(s: String): Int? = when (s.length) {
-        2 -> 1900 + s.toInt()
+        2 -> twoDigit(s.toInt())
         4 -> s.toInt().takeIf { it in 1950..2099 }
         else -> null
     }

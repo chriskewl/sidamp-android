@@ -28,8 +28,8 @@ Use American spelling everywhere, on-screen text included.
   .WDS. `PI` = picture: type byte (1 Koala 10,003 bytes, 2 Doodle 9,218), then a **crop byte** (square album
   art: 0 middle, 1 left, 2 right), then the file. Files from before the crop byte are skipped (re-save them).
   `PU` = C64U picture (proposal): type 128/129 (384x256, 4 bits a pixel, +48-byte palette for 129), crop byte,
-  pixels. Android uses PU, else PI, for art; the PU pixel layout (nibble order, palette order) is assumed in
-  `C64ArtRenderer.decodeC64uFull` until the spec says. `MX` = one byte per part (0 default, 1 left, 2 right, 3 center; the app honors it).
+  pixels. Android uses PU, else PI, for art. PU layout (spec 2026-12-09, matches `C64ArtRenderer.decodeC64uFull`): rows
+  top to bottom, 192 bytes a row, left pixel in the high nibble; type 129's 48-byte palette follows, RGB, color 0 first. `MX` = one byte per part (0 default, 1 left, 2 right, 3 center; the app honors it).
   Tags (TI AR AL YR RD SD GN BP CO LY AN SY TK) are ASCII, up to 64 bytes. Skip unknown sections;
   refuse an unknown section whose first letter has bit 7 set; never drop unknown sections when rewriting.
 - **Library, disk images and .SID:** follow `docs/LIBRARY-AND-SID.md` (shared with SIDAmp Desktop: folders,

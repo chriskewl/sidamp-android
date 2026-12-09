@@ -37,6 +37,13 @@ class SidDateTest {
         assertNull(SidDate.normalize("SOMETIME"))
     }
 
+    @Test fun twoDigitYearsBefore85AreThe2000s() {
+        assertEquals("2011-10", SidDate.fromCard(listOf("10/10/11")))
+        assertEquals("1987-03", SidDate.fromCard(listOf("MARCH '87")))
+        assertEquals("2004-06", SidDate.normalize("6/04"))
+        assertEquals("1985-01", SidDate.normalize("1/85"))
+    }
+
     @Test fun display() {
         assertEquals("Mar 1987", SidDate.display("1987-03"))
         assertEquals("1987", SidDate.display("1987"))
