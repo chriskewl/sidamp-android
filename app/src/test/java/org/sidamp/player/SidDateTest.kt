@@ -42,6 +42,9 @@ class SidDateTest {
         assertEquals("1987-03", SidDate.fromCard(listOf("MARCH '87")))
         assertEquals("2004-06", SidDate.normalize("6/04"))
         assertEquals("1985-01", SidDate.normalize("1/85"))
+        assertEquals("1982-07", SidDate.normalize("7/82"))
+        assertEquals("1980-01", SidDate.normalize("1/80"))
+        assertEquals("2079-01", SidDate.normalize("1/79"))
     }
 
     @Test fun display() {
