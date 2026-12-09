@@ -64,8 +64,9 @@ data class PlayableTrack(
         val shownTitle = DisplayNames.show(title, titleCaseNames)
         val shownArtist = DisplayNames.show(artist, titleCaseNames).ifBlank { "Commodore Sidplayer" }
         val sids = if (declaredParts >= 2) "$declaredParts SID · Stereo" else "1 SID"
-        // Lists in the car show the subtitle: artist, then SIDs (and a star for favorites).
-        val subtitle = buildString {
+        // Lists in the car show the subtitle: artist, then SIDs (and a star for favorites). The playing song's
+        // subtitle is what Android Auto's Now Playing shows under the title: artist, SIDs, arranger, SID date.
+        val subtitle = if (nowPlayingLine != null) "$shownArtist · $nowPlayingLine" else buildString {
             append(shownArtist)
             append(" · ").append(sids)
             if (hasLyrics) append(" · Lyrics")
