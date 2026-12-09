@@ -901,7 +901,10 @@ class SongRepository(val appContext: Context) {
         val sax = details.saxSong
         val parts = sax.declaredParts
         val bits = mutableListOf(if (parts >= 2) "$parts SID · Stereo" else "1 SID")
-        sax.tags["AN"]?.trim()?.takeIf { it.isNotEmpty() }?.let { bits += DisplayNames.show(it, PlayableTrack.titleCaseNames) }
+        // "STEREO SID BY DC STARR" (a title-card line) -> "DC Starr": just the name.
+        sax.tags["AN"]?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { an -> Regex("\\bBY\\s+(.+)$", RegexOption.IGNORE_CASE).find(an)?.groupValues?.get(1)?.trim() ?: an }
+            ?.let { bits += DisplayNames.show(it, PlayableTrack.titleCaseNames) }
         val sd = sax.tags["SD"]?.let { SidDate.normalize(it) }
             ?: SidDate.fromCard(details.musCredits.map { it.plainText })
         sd?.let { bits += SidDate.display(it) }
