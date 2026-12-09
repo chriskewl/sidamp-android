@@ -69,7 +69,7 @@ data class SaxSong(
 
 object SaxParser {
     const val SUPPORTED_READER_VERSION = 1
-    val KNOWN_TAGS = listOf("TI", "AR", "AL", "YR", "GN", "CO", "AN", "LY", "SY", "TK", "BP", "RD")
+    val KNOWN_TAGS = listOf("TI", "AR", "AL", "YR", "GN", "CO", "AN", "LY", "SY", "TK", "BP", "RD", "SD")
     private val KNOWN_TAG_SET = KNOWN_TAGS.toSet()
 
     val TAG_LABELS = mapOf(
@@ -85,6 +85,7 @@ object SaxParser {
         "TK" to "Track",
         "BP" to "BPM",
         "RD" to "Released",
+        "SD" to "SID Date",
         "WR" to "Packaged With"
     )
 

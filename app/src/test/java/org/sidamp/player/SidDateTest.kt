@@ -1,0 +1,32 @@
+package org.sidamp.player
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.sidamp.player.format.SidDate
+
+class SidDateTest {
+    @Test fun monthNamesAndYears() {
+        assertEquals("1988-01", SidDate.fromCard(listOf("CHERRY BOMB", "BY JOHN MELLENCAMP", "JANUARY 1988")))
+        assertEquals("1988-02", SidDate.fromCard(listOf("FEBUARY 1988")))
+        assertEquals("1987-09", SidDate.fromCard(listOf("SEPT. '87")))
+        assertEquals("1987-10", SidDate.fromCard(listOf("HALLOWEEN 1987")))
+        assertEquals("1986-12", SidDate.fromCard(listOf("MERRY CHRISTMAS 1986")))
+        assertEquals("1987", SidDate.fromCard(listOf("(C) 1987")))
+    }
+
+    @Test fun numbersKeepMonthAndYear() {
+        assertEquals("1987-03", SidDate.fromCard(listOf("3/15/87")))
+        assertEquals("1989-11", SidDate.fromCard(listOf("11-1989")))
+    }
+
+    @Test fun phoneNumbersAndPlainTextAreNotDates() {
+        assertNull(SidDate.fromCard(listOf("CALL THE SPRINGBOARD", "(615)-263-0858")))
+        assertNull(SidDate.fromCard(listOf("6 VOICE BY DC STAR & CPR")))
+    }
+
+    @Test fun display() {
+        assertEquals("Mar 1987", SidDate.display("1987-03"))
+        assertEquals("1987", SidDate.display("1987"))
+    }
+}

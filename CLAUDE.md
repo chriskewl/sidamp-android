@@ -30,7 +30,7 @@ Use American spelling everywhere, on-screen text included.
   `PU` = C64U picture (proposal): type 128/129 (384x256, 4 bits a pixel, +48-byte palette for 129), crop byte,
   pixels. Android uses PU, else PI, for art; the PU pixel layout (nibble order, palette order) is assumed in
   `C64ArtRenderer.decodeC64uFull` until the spec says. `MX` = one byte per part (0 default, 1 left, 2 right, 3 center; the app honors it).
-  Tags (TI AR AL YR RD GN BP CO LY AN SY TK) are ASCII, up to 64 bytes. Skip unknown sections;
+  Tags (TI AR AL YR RD SD GN BP CO LY AN SY TK) are ASCII, up to 64 bytes. Skip unknown sections;
   refuse an unknown section whose first letter has bit 7 set; never drop unknown sections when rewriting.
 - **Library, disk images and .SID:** follow `docs/LIBRARY-AND-SID.md` (shared with SIDAmp Desktop: folders,
   disk images and multi-tune .SIDs are albums; disk images are read in place, never ripped; .SID endings).
@@ -93,6 +93,9 @@ Use American spelling everywhere, on-screen text included.
   (default) / Title card / Both (the .MUS title card above the picture, one 600x600 square); No picture = C64 cover
   (default) / Title card. A song without title-card text gets the C64 cover. The phone itself always shows the
   picture or the C64 cover. Changing a setting bumps the art URI's `v`, so the car refetches.
+- Now Playing's third line (car, lock screen; `SongRepository.nowPlayingLine`): "2 SID · Stereo · <AN arranger> ·
+  <SD SID date, e.g. Feb 1988>" (Chris, 2026-12-09: the arranger who made the rendition matters, the date is a time
+  capsule). SD = the .SAX tag (spec of 2026-12-09: YYYY-MM or YYYY), else read from the .MUS title card (`SidDate`).
 
 ## Pictures and Android Auto
 - Koala/Doodle are 160x200 double-wide pixels (320x200 on screen). Scale with sharp pixels (nearest neighbor).

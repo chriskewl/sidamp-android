@@ -490,7 +490,8 @@ class SidAudioPlayer(
                 val enrichedItem = track.toMediaItem(
                     packageName = appContext.packageName,
                     artworkPng = details.coverPngBytes,
-                    isFavorite = track.id in repository.config.value.favorites
+                    isFavorite = track.id in repository.config.value.favorites,
+                    nowPlayingLine = repository.nowPlayingLine(details)
                 )
                 if (currentIndex in playlistItems.indices) {
                     playlistItems[currentIndex] = enrichedItem

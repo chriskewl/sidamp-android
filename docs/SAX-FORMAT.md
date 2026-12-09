@@ -70,6 +70,7 @@ PT part 1 is the only required section; everything else is optional.
 | AL | Album | TALB |
 | YR | Year of the song | TYER / TDRC |
 | RD | Released: the date the file was packaged (YYYY-MM-DD) | TXXX "RELEASED" |
+| SD | SID date: when the arrangement was released, from its title card (YYYY-MM, or YYYY when only the year is known) | TXXX "SID DATE" |
 | GN | Genre | TCON |
 | BP | BPM | TBPM |
 | CO | Composer | TCOM |
@@ -78,6 +79,8 @@ PT part 1 is the only required section; everything else is optional.
 | SY | Synced by (who timed the lyrics) | TXXX "SYNCED BY" |
 
 A player tick is one call of the music player. Sidplayer runs the music on its own CIA timer, not on the video frame, so the player is called 60 times a second on both PAL and NTSC. Three bytes cover over 3 days of playing time. A PC tool gets seconds by dividing by 60. (Revised 2026-12-06: the first draft said 50 a second on PAL.)
+
+Dates. RD and SD use ISO 8601 with dashes, so they sort correctly as plain text. RD is the day the file was packaged (YYYY-MM-DD). SD is when the SID arrangement came out: YYYY-MM, or YYYY alone when the source gives only a year (no month is made up). YR is the original song's year. Players may display SD any way they like, such as 03/1987 or MARCH 1987. Reading a title card: month names, abbreviations, misspellings and numbers all count; a full date keeps only month and year; two-digit years are 19xx; Halloween = 10, Christmas = 12; the .MUS title card wins over the .WDS; a typed SD is never overwritten.
 
 ## Pictures and album art (proposal, not final)
 

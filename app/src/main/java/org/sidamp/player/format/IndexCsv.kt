@@ -11,7 +11,7 @@ object IndexCsv {
     const val FILE_NAME = "index.csv"
 
     /** The .SAX tags a row can fill in. */
-    val TAG_COLUMNS = listOf("TI", "AR", "AL", "YR", "RD", "GN", "BP", "CO", "LY", "AN", "SY", "TK")
+    val TAG_COLUMNS = listOf("TI", "AR", "AL", "YR", "RD", "SD", "GN", "BP", "CO", "LY", "AN", "SY", "TK")
 
     /** MATCH values whose tags are good; the others (review, none, pending) keep only TI. */
     val GOOD_MATCHES = setOf("auto", "manual", "original")

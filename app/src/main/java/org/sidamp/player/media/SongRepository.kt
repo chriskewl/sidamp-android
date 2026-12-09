@@ -21,6 +21,7 @@ import org.sidamp.player.format.C64ArtRenderer
 import org.sidamp.player.format.C64PicFile
 import org.sidamp.player.format.DiskImageReader
 import org.sidamp.player.format.IndexCsv
+import org.sidamp.player.format.SidDate
 import org.sidamp.player.format.SaxPicture
 import org.sidamp.player.format.ParsedWds
 import org.sidamp.player.format.PetsciiDecoder
@@ -55,7 +56,9 @@ data class PlayableTrack(
     fun toMediaItem(
         packageName: String = "org.sidamp.player",
         artworkPng: ByteArray? = null,
-        isFavorite: Boolean = false
+        isFavorite: Boolean = false,
+        /** Now Playing's third line for the song that's playing (SIDs, arranger, SID date); null = SIDs and folder. */
+        nowPlayingLine: String? = null
     ): MediaItem {
         val shownTitle = DisplayNames.show(title, titleCaseNames)
         val shownArtist = DisplayNames.show(artist, titleCaseNames).ifBlank { "Commodore Sidplayer" }
@@ -73,7 +76,7 @@ data class PlayableTrack(
             .setDisplayTitle(shownTitle)
             .setArtist(shownArtist)
             // Now Playing's third line: SIDs, then the album or folder.
-            .setAlbumTitle("$sids · ${DisplayNames.show(album.ifBlank { folderLabel.substringAfterLast('/') }, titleCaseNames)}")
+            .setAlbumTitle(nowPlayingLine ?: "$sids · ${DisplayNames.show(album.ifBlank { folderLabel.substringAfterLast('/') }, titleCaseNames)}")
             .setSubtitle(subtitle)
             .setArtworkUri(artUri)
             .setIsBrowsable(false)
@@ -720,6 +723,21 @@ class SongRepository(val appContext: Context) {
             canvas.drawBitmap(picture, null, android.graphics.Rect((size - p) / 2, top + cardH, (size + p) / 2, size), paint)
         }
         return out
+    }
+
+    /**
+     * Now Playing's third line in the car and on the lock screen: SIDs, stereo, who arranged the SID (AN) and
+     * when it came out (SD, else read from the title card). "2 SID · Stereo · DC Star · Feb 1988".
+     */
+    fun nowPlayingLine(details: ActiveSongDetails): String {
+        val sax = details.saxSong
+        val parts = sax.declaredParts
+        val bits = mutableListOf(if (parts >= 2) "$parts SID · Stereo" else "1 SID")
+        sax.tags["AN"]?.trim()?.takeIf { it.isNotEmpty() }?.let { bits += DisplayNames.show(it, PlayableTrack.titleCaseNames) }
+        val sd = sax.tags["SD"]?.trim()?.takeIf { it.isNotEmpty() }
+            ?: SidDate.fromCard(details.musCredits.map { it.plainText })
+        sd?.let { bits += SidDate.display(it) }
+        return bits.joinToString(" · ")
     }
 
     /** Spec order for Android: (online cover, not built yet), else the C64U picture (PU), else PI. */

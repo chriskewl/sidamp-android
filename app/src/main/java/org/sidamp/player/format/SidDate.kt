@@ -1,0 +1,87 @@
+package org.sidamp.player.format
+
+/**
+ * The .SAX `SD` tag (SID date): when the SID arrangement came out, as `YYYY-MM`, or `YYYY` when only the year
+ * is known (spec, "Dates"). Read from a title card when the song has no typed SD: month names, abbreviations,
+ * misspellings and numbers all count; a full date keeps only month and year; two-digit years are 19xx;
+ * Halloween = 10, Christmas = 12. No month is made up.
+ */
+object SidDate {
+    private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+    private val SHOWN = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+    private val YEAR4 = Regex("(?<![0-9])(19[5-9][0-9]|20[0-9][0-9])(?![0-9])")
+    private val YEAR_APOS = Regex("'([0-9]{2})(?![0-9])")
+    // 3/15/87, 03-15-1987, 3.15.87 (month first, as the US magazines wrote it): month and year only.
+    private val NUM_MDY = Regex("(?<![0-9])([0-9]{1,2})[/.-]([0-9]{1,2})[/.-]([0-9]{2}|[0-9]{4})(?![0-9])")
+    // 3/87, 03-1987.
+    private val NUM_MY = Regex("(?<![0-9])([0-9]{1,2})[/.-]([0-9]{2}|[0-9]{4})(?![0-9])")
+
+    /** The SID date of a title card (plain text lines), or null when no line holds a year. */
+    fun fromCard(lines: List<String>): String? {
+        for (raw in lines) {
+            val line = raw.uppercase()
+            if (Regex("\\(?[0-9]{3}\\)?[- ]?[0-9]{3}-[0-9]{4}").containsMatchIn(line)) continue // phone number
+            NUM_MDY.find(line)?.let { m ->
+                val mo = m.groupValues[1].toInt()
+                val yr = year(m.groupValues[3])
+                if (mo in 1..12 && yr != null) return "%04d-%02d".format(yr, mo)
+            }
+            NUM_MY.find(line)?.let { m ->
+                val mo = m.groupValues[1].toInt()
+                val yr = year(m.groupValues[2])
+                if (mo in 1..12 && yr != null) return "%04d-%02d".format(yr, mo)
+            }
+            val month = monthIn(line)
+            val yr = YEAR4.find(line)?.groupValues?.get(1)?.toInt()
+                ?: YEAR_APOS.find(line)?.groupValues?.get(1)?.let { 1900 + it.toInt() }
+                ?: if (month != null) Regex("(?<![0-9])([0-9]{2})(?![0-9])").find(line.substringAfter(monthWord(line) ?: ""))
+                    ?.groupValues?.get(1)?.let { 1900 + it.toInt() } else null
+            if (yr != null) return if (month != null) "%04d-%02d".format(yr, month) else "%04d".format(yr)
+        }
+        return null
+    }
+
+    private fun year(s: String): Int? = when (s.length) {
+        2 -> 1900 + s.toInt()
+        4 -> s.toInt().takeIf { it in 1950..2099 }
+        else -> null
+    }
+
+    private fun words(line: String) = line.split(Regex("[^A-Z]+")).filter { it.length >= 3 }
+
+    private fun monthWord(line: String): String? = words(line).firstOrNull { monthOf(it) != null }
+
+    private fun monthIn(line: String): Int? = words(line).firstNotNullOfOrNull { monthOf(it) }
+
+    /** JANUARY, JAN, JANURARY, SEPT, FEBUARY... = the first three letters; plus HALLOWEEN and CHRISTMAS. */
+    private fun monthOf(w: String): Int? {
+        if (w == "HALLOWEEN") return 10
+        if (w == "CHRISTMAS" || w == "XMAS") return 12
+        if (w.length > 10) return null
+        val i = MONTHS.indexOf(w.take(3))
+        if (i < 0) return null
+        // Only month-like words: the whole word must look like the month's name (MARCH, not MARCHING BAND? keep simple).
+        val names = listOf("JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER")
+        val name = names[i]
+        return if (w.length <= 4 || closeTo(w, name)) i + 1 else null
+    }
+
+    /** True when [w] is [name] with at most two letters wrong, missing or extra (misspellings count). */
+    private fun closeTo(w: String, name: String): Boolean {
+        val d = Array(w.length + 1) { IntArray(name.length + 1) }
+        for (i in 0..w.length) d[i][0] = i
+        for (j in 0..name.length) d[0][j] = j
+        for (i in 1..w.length) for (j in 1..name.length) {
+            d[i][j] = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + if (w[i - 1] == name[j - 1]) 0 else 1)
+        }
+        return d[w.length][name.length] <= 2
+    }
+
+    /** "1987-03" -> "Mar 1987"; "1987" -> "1987"; anything else as it is. */
+    fun display(sd: String): String {
+        val m = Regex("^([0-9]{4})-([0-9]{2})").find(sd.trim()) ?: return sd.trim()
+        val mo = m.groupValues[2].toInt()
+        return if (mo in 1..12) "${SHOWN[mo - 1]} ${m.groupValues[1]}" else m.groupValues[1]
+    }
+}
