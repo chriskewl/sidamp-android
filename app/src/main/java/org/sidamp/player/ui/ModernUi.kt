@@ -1,5 +1,10 @@
 package org.sidamp.player.ui
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.LinearProgressIndicator
@@ -842,7 +847,7 @@ internal fun PlayerSheet(
         containerColor = ModernSheetBg,
         dragHandle = null,
         // Full height, but below Android's status bar (clock, battery), never under it.
-        modifier = Modifier.statusBarsPadding()
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
     ) {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.background(ModernPlayerBg).padding(top = 10.dp)) {
@@ -1043,7 +1048,7 @@ internal fun ModernSettingsScreen(
     }
 
     if (picker != null) {
-        ModalBottomSheet(onDismissRequest = { picker = null }, containerColor = ModernPlayerBg, modifier = Modifier.statusBarsPadding()) {
+        ModalBottomSheet(onDismissRequest = { picker = null }, containerColor = ModernPlayerBg, modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
             Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
                 if (picker == "folders") {
                     PickerTitle("Music folders", "Remove takes a folder out of SIDAmp. The files stay on your phone.")
