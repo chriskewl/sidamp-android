@@ -103,6 +103,8 @@ data class SidAmpConfig(
     val sidModel: SidModel = SidModel.MOS_8580,
     val clockPreference: ClockPreference = ClockPreference.AUTO_NTSC,
     val stereoSeparation: Float = 0.75f,
+    /** SIDAmp's own volume, 0-100, apart from the phone's. */
+    val masterVolume: Int = 75,
     val monoMirrorSecondSid: Boolean = true,
     val gapKillerMode: GapKillerMode = GapKillerMode.NATURAL_1S,
     val lyricFontMode: LyricFontMode = LyricFontMode.C64,
@@ -121,6 +123,7 @@ class PlayerPreferences(private val context: Context) {
         private val KEY_SID_MODEL = stringPreferencesKey("sid_model")
         private val KEY_CLOCK_PREF = stringPreferencesKey("clock_pref")
         private val KEY_STEREO_SEP = floatPreferencesKey("stereo_separation")
+        private val KEY_MASTER_VOLUME = intPreferencesKey("master_volume")
         private val KEY_MONO_MIRROR = booleanPreferencesKey("mono_mirror")
         private val KEY_GAP_MODE = stringPreferencesKey("gap_killer_mode")
         private val KEY_LEGACY_GAPLESS = booleanPreferencesKey("gapless")
@@ -200,6 +203,7 @@ class PlayerPreferences(private val context: Context) {
                 ClockPreference.valueOf(prefs[KEY_CLOCK_PREF] ?: ClockPreference.AUTO_NTSC.name)
             }.getOrDefault(ClockPreference.AUTO_NTSC),
             stereoSeparation = (prefs[KEY_STEREO_SEP] ?: 0.75f).coerceIn(0f, 1f),
+            masterVolume = (prefs[KEY_MASTER_VOLUME] ?: 75).coerceIn(0, 100),
             monoMirrorSecondSid = prefs[KEY_MONO_MIRROR] ?: true,
             gapKillerMode = runCatching {
                 prefs[KEY_GAP_MODE]?.let { GapKillerMode.valueOf(it) } ?: defaultGap
@@ -236,6 +240,10 @@ class PlayerPreferences(private val context: Context) {
 
     suspend fun setClockPreference(pref: ClockPreference) {
         context.sidAmpDataStore.edit { it[KEY_CLOCK_PREF] = pref.name }
+    }
+
+    suspend fun setMasterVolume(volume: Int) {
+        context.sidAmpDataStore.edit { it[KEY_MASTER_VOLUME] = volume.coerceIn(0, 100) }
     }
 
     suspend fun setStereoSeparation(sep: Float) {

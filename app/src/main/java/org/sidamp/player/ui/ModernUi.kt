@@ -946,6 +946,7 @@ internal fun ModernSettingsScreen(
     onSidModel: (SidModel) -> Unit,
     onClock: (ClockPreference) -> Unit,
     onStereo: (Float) -> Unit,
+    onVolume: (Int) -> Unit = {},
     onMonoMirror: (Boolean) -> Unit,
     onGapKiller: (GapKillerMode) -> Unit,
     onSongNames: (SongNameStyle) -> Unit,
@@ -978,6 +979,15 @@ internal fun ModernSettingsScreen(
                 else "6581 (original C64): warmer filter with grit."
             )
             NavRow("Machine clock", clockLabel(config.clockPreference)) { picker = "clock" }
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Row { Text("Volume", fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Text("${config.masterVolume}%", color = ModernText2) }
+                Slider(
+                    value = config.masterVolume.toFloat(), onValueChange = { onVolume(it.toInt()) },
+                    valueRange = 0f..100f, steps = 19,
+                    colors = SliderDefaults.colors(thumbColor = C64Yellow, activeTrackColor = C64Yellow, inactiveTrackColor = ModernTrack)
+                )
+                Text("SIDAmp's own level, apart from the phone's volume: match SID songs to your other music.", fontSize = 12.sp, color = ModernText3)
+            }
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Row { Text("Stereo width", fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Text("${(config.stereoSeparation * 100).toInt()}%", color = ModernText2) }
                 Slider(

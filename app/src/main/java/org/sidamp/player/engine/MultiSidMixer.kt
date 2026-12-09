@@ -71,6 +71,13 @@ class MultiSidMixer(
         }
 
     @Volatile var stereoSeparation: Float = 0.75f
+
+    /**
+     * SIDAmp's own volume, 0-100 (Settings > Sound > Volume), apart from the phone's volume: lets SID songs sit at
+     * a comfortable level next to other music. Applied last, after the song-ending listener, with an audio taper
+     * (gain = (v/100)^2) so the steps sound even.
+     */
+    @Volatile var masterVolume: Int = 75
     @Volatile var monoMirror: Boolean = true
     @Volatile var gapKillerMode: GapKillerMode = GapKillerMode.NATURAL_1S
     @Volatile var tempoMultiplier: Double = 1.0 // 0.5x .. 2.0x
@@ -104,6 +111,7 @@ class MultiSidMixer(
 
         sidModel = config.sidModel
         stereoSeparation = config.stereoSeparation
+        masterVolume = config.masterVolume
         monoMirror = config.monoMirrorSecondSid
         gapKillerMode = config.gapKillerMode
 
@@ -358,10 +366,12 @@ class MultiSidMixer(
                 }
             }
 
+            val vol = masterVolume.coerceIn(0, 100) / 100f
+            val master = vol * vol
             for (k in 0 until chunk) {
                 val outIdx = (writtenFrames + k) * 2
-                outInterleaved[outIdx] = (accL[k].coerceIn(-1f, 1f) * 32760f).toInt().toShort()
-                outInterleaved[outIdx + 1] = (accR[k].coerceIn(-1f, 1f) * 32760f).toInt().toShort()
+                outInterleaved[outIdx] = ((accL[k] * master).coerceIn(-1f, 1f) * 32760f).toInt().toShort()
+                outInterleaved[outIdx + 1] = ((accR[k] * master).coerceIn(-1f, 1f) * 32760f).toInt().toShort()
             }
 
             writtenFrames += chunk

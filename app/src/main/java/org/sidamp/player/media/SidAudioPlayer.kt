@@ -161,6 +161,7 @@ class SidAudioPlayer(
             repository.config.collect { cfg ->
                 mixer.sidModel = cfg.sidModel
                 mixer.stereoSeparation = cfg.stereoSeparation
+                mixer.masterVolume = cfg.masterVolume
                 mixer.monoMirror = cfg.monoMirrorSecondSid
                 mixer.gapKillerMode = cfg.gapKillerMode
             }

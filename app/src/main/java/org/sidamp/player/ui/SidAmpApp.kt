@@ -333,6 +333,7 @@ private fun SidAmpAppContent(
                 onSidModel = { scope.launch { repository.preferences.setSidModel(it) } },
                 onClock = { scope.launch { repository.preferences.setClockPreference(it) } },
                 onStereo = { scope.launch { repository.preferences.setStereoSeparation(it) } },
+                onVolume = { scope.launch { repository.preferences.setMasterVolume(it) } },
                 onMonoMirror = { scope.launch { repository.preferences.setMonoMirror(it) } },
                 onGapKiller = { scope.launch { repository.preferences.setGapKillerMode(it) } },
                 onSongNames = { scope.launch { repository.preferences.setSongNameStyle(it) } },
