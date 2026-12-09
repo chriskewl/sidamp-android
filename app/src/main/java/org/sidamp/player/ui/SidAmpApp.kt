@@ -132,6 +132,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.sidamp.player.engine.VoiceTelemetry
 import org.sidamp.player.format.SaxParser
+import org.sidamp.player.format.SidDate
 import org.sidamp.player.format.VideoClock
 import org.sidamp.player.format.WdsLyricLine
 import org.sidamp.player.media.ActiveSongDetails
@@ -650,7 +651,8 @@ internal fun SongInfoList(details: ActiveSongDetails?) {
                                 InfoPair("Mix (MX)", mixText)
                             }
                             for ((code, value) in details.saxSong.tags) {
-                                InfoPair(SaxParser.TAG_LABELS[code] ?: code, value)
+                                val shown = if (code == "SD") SidDate.normalize(value)?.let { SidDate.display(it) } ?: value else value
+                                InfoPair(SaxParser.TAG_LABELS[code] ?: code, shown)
                             }
                             details.saxSong.writer?.let { InfoPair("Made With (WR)", it) }
                         }

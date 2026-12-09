@@ -734,7 +734,7 @@ class SongRepository(val appContext: Context) {
         val parts = sax.declaredParts
         val bits = mutableListOf(if (parts >= 2) "$parts SID · Stereo" else "1 SID")
         sax.tags["AN"]?.trim()?.takeIf { it.isNotEmpty() }?.let { bits += DisplayNames.show(it, PlayableTrack.titleCaseNames) }
-        val sd = sax.tags["SD"]?.trim()?.takeIf { it.isNotEmpty() }
+        val sd = sax.tags["SD"]?.let { SidDate.normalize(it) }
             ?: SidDate.fromCard(details.musCredits.map { it.plainText })
         sd?.let { bits += SidDate.display(it) }
         return bits.joinToString(" · ")

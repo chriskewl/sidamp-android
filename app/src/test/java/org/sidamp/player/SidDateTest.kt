@@ -25,6 +25,18 @@ class SidDateTest {
         assertNull(SidDate.fromCard(listOf("6 VOICE BY DC STAR & CPR")))
     }
 
+    @Test fun typedDatesAreFixed() {
+        assertEquals("1989-01", SidDate.normalize("01/1989"))
+        assertEquals("1989-01", SidDate.normalize("1/89"))
+        assertEquals("1989-01", SidDate.normalize("1989/01"))
+        assertEquals("1989-01", SidDate.normalize("1989-1"))
+        assertEquals("1989-01", SidDate.normalize("JAN 1989"))
+        assertEquals("1989-01", SidDate.normalize("1989-01"))
+        assertEquals("1989", SidDate.normalize("1989"))
+        assertEquals("1987-03", SidDate.normalize("3/15/87"))
+        assertNull(SidDate.normalize("SOMETIME"))
+    }
+
     @Test fun display() {
         assertEquals("Mar 1987", SidDate.display("1987-03"))
         assertEquals("1987", SidDate.display("1987"))

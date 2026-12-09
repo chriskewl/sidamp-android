@@ -50,6 +50,8 @@ object IndexCsv {
             val trusted = match.isEmpty() || match in GOOD_MATCHES
             val tags = TAG_COLUMNS.filter { trusted || it == "TI" }
                 .mapNotNull { t -> cell(t).takeIf { it.isNotEmpty() }?.let { t to it.take(64) } }.toMap()
+                // A typed SID date like 01/1989 becomes the spec's 1989-01 (dropped if it holds no year).
+                .let { m -> m["SD"]?.let { sd -> val n = SidDate.normalize(sd); if (n != null) m + ("SD" to n) else m - "SD" } ?: m }
             out[file.lowercase()] = Song(
                 tags = tags,
                 lengthTicks = cell("LN").toIntOrNull()?.takeIf { it > 0 },

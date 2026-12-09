@@ -17,6 +17,29 @@ object SidDate {
     // 3/87, 03-1987.
     private val NUM_MY = Regex("(?<![0-9])([0-9]{1,2})[/.-]([0-9]{2}|[0-9]{4})(?![0-9])")
 
+    private val ISO = Regex("^([0-9]{4})(?:-([0-9]{2}))?$")
+    private val YEAR_FIRST = Regex("^([0-9]{4})[/.\\- ]([0-9]{1,2})(?:[/.\\- ][0-9]{1,2})?$")
+
+    /**
+     * A typed SD tag (or index.csv cell) as the spec writes it, YYYY-MM or YYYY. Fixes the formats people type:
+     * 01/1989, 1/89, 1989/01, 1989-1, JAN 1989, January '89, 3/15/87... Null when it holds no year.
+     */
+    fun normalize(raw: String): String? {
+        val s = raw.trim()
+        if (s.isEmpty()) return null
+        ISO.find(s)?.let { m ->
+            val mo = m.groupValues[2]
+            if (mo.isEmpty()) return m.groupValues[1]
+            if (mo.toInt() in 1..12) return s
+        }
+        YEAR_FIRST.find(s)?.let { m ->
+            val yr = m.groupValues[1].toInt()
+            val mo = m.groupValues[2].toInt()
+            if (yr in 1950..2099) return if (mo in 1..12) "%04d-%02d".format(yr, mo) else "%04d".format(yr)
+        }
+        return fromCard(listOf(s))
+    }
+
     /** The SID date of a title card (plain text lines), or null when no line holds a year. */
     fun fromCard(lines: List<String>): String? {
         for (raw in lines) {
