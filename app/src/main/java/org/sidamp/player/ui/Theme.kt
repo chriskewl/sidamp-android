@@ -24,6 +24,8 @@ val C64Cyan = Color(0xFF75CEC8)
 val C64LightBlue = Color(0xFF706DEB)
 val C64Orange = Color(0xFF8E5029)
 val C64LightGrey = Color(0xFFB2B2B2)
+val C64LightRed = Color(0xFFB86962)   // C64 color 10, the Retro heart
+val HeartRed = Color(0xFFFF4D5E)      // the Modern heart
 val LyricMonochromeWhite = Color(0xFFEAECEF)
 
 val C64MonoFontFamily = FontFamily(

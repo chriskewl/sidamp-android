@@ -736,7 +736,7 @@ internal fun ModernNowPlaying(
             RoundIconButton(
                 if (isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
                 if (isFavorite) "Remove from favorites" else "Add to favorites",
-                tint = if (isFavorite) C64Yellow else ModernText2,
+                tint = if (!isFavorite) ModernText2 else if (LocalUiStyle.current.retro) C64LightRed else HeartRed,
                 onClick = onToggleFavorite
             )
         }
