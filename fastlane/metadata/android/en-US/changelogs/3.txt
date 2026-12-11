@@ -1,0 +1,6 @@
+SIDAmp 1.0R3:
+- New look: Modern and Retro themes, with the C64 edition's PETSCII buttons in Retro.
+- Android Auto: tabs, album grids, covers, and the SID arranger and date on Now Playing.
+- Reads cgsc-indexer's index.csv: tags, lengths, pictures and crops for .MUS songs.
+- Volume setting, faster rescans, remove folders, SID dates (SD).
+- First build signed with the release key: uninstall older test builds once.
