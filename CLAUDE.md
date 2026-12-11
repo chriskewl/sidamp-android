@@ -11,7 +11,9 @@ Use American spelling everywhere, on-screen text included.
 - `app/build.gradle.kts` holds `versionName` (now `1.0R3`) and `versionCode`; bump both for a release.
 - Pushing a tag matching `v*` or `1.*` runs `.github/workflows/build-release.yml`: it builds the signed APK and
   AAB and publishes a GitHub release (a pre-release for R/RC tags). Chris asks for "a cut"; you bump, commit,
-  tag and push.
+  tag and push. This session can't push tags (403): Chris publishes the release on GitHub (Releases > Draft a
+  new release, tag e.g. v1.0R4 on main, title "SIDAmp v1.0 R4", pre-release), which creates the tag and runs the build.
+  Releases carry SIDAmp-<version>.apk/.aab (signed with the release key, secrets ANDROID_KEYSTORE_*, since R3).
 - The README promises: no ads, no tracking, no proprietary SDKs; F-Droid / IzzyOnDroid / Obtainium / Google Play.
   Going online is allowed (Chris lifted the old "no internet" rule on 2026-12-06), but only for opt-in features that
   are off by default and send nothing about the user (keeps F-Droid's Tracking anti-feature away). Use free/open
@@ -87,7 +89,7 @@ Use American spelling everywhere, on-screen text included.
 - Auto draws its own screens (Google's look), so the Modern/Retro theme doesn't reach the car; the app supplies
   tabs, names, art and buttons (`SidMediaService`). Tabs = the phone's Library filters: All songs, Favorites,
   Folders, Disks (Folders/Disks are album grids with the first song's cover). Names follow the Song names setting
-  (`PlayableTrack.titleCaseNames`). Buttons: Favorite, SID chip, then shuffle and play mode, with our own icons
+  (`PlayableTrack.titleCaseNames`). Buttons: Favorite (a heart, since R4; hearts everywhere for favorites), SID chip, then shuffle and play mode, with our own icons
   (`res/drawable/ic_auto_*`).
 - Car and lock-screen art (Settings > Android Auto and lock screen, `SongRepository.carArt`): Cover = Picture
   (default) / Title card / Both (the .MUS title card above the picture, one 600x600 square); No picture = C64 cover

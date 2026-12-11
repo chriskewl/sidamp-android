@@ -70,7 +70,7 @@ data class PlayableTrack(
             append(shownArtist)
             append(" · ").append(sids)
             if (hasLyrics) append(" · Lyrics")
-            if (isFavorite) append(" · ★")
+            if (isFavorite) append(" · ♥")
         }
         val artUri = SidArtContentProvider.buildArtworkUri(packageName, id)
         val metaBuilder = MediaMetadata.Builder()

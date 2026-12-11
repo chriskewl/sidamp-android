@@ -145,7 +145,7 @@ class SidMediaService : MediaLibraryService() {
 
         val favBtn = CommandButton.Builder()
             .setDisplayName(if (isFav) "Unfavorite" else "Favorite")
-            .setIconResId(if (isFav) R.drawable.ic_auto_star_on else R.drawable.ic_auto_star)
+            .setIconResId(if (isFav) R.drawable.ic_auto_heart_on else R.drawable.ic_auto_heart)
             .setSessionCommand(SessionCommand(CMD_TOGGLE_FAVORITE, Bundle.EMPTY))
             .build()
         val chipBtn = CommandButton.Builder()

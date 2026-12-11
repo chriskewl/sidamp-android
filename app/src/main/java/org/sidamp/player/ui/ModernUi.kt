@@ -75,8 +75,8 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -523,7 +523,7 @@ internal fun ModernLibraryScreen(
                                             val fav = track.id in config.favorites
                                             DropdownMenuItem(
                                                 text = { Text(if (fav) "Remove from favorites" else "Add to favorites") },
-                                                leadingIcon = { Icon(if (fav) Icons.Default.Star else Icons.Outlined.StarBorder, null) },
+                                                leadingIcon = { Icon(if (fav) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder, null) },
                                                 onClick = { menu = false; onToggleFavorite(track.id) }
                                             )
                                         }
@@ -681,7 +681,7 @@ internal fun ModernNowPlaying(
                     DropdownMenuItem(text = { Text("Song info") }, leadingIcon = { Icon(Icons.Default.Info, null) },
                         onClick = { moreMenu = false; onOpenSheet(SheetTab.INFO) })
                     DropdownMenuItem(text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") },
-                        leadingIcon = { Icon(if (isFavorite) Icons.Default.Star else Icons.Outlined.StarBorder, null) },
+                        leadingIcon = { Icon(if (isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder, null) },
                         onClick = { moreMenu = false; onToggleFavorite() })
                 }
             }
@@ -734,7 +734,7 @@ internal fun ModernNowPlaying(
                 if (credit.isNotEmpty()) Text(credit, fontSize = 14.sp, color = C64Yellow, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             RoundIconButton(
-                if (isFavorite) Icons.Default.Star else Icons.Outlined.StarBorder,
+                if (isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
                 if (isFavorite) "Remove from favorites" else "Add to favorites",
                 tint = if (isFavorite) C64Yellow else ModernText2,
                 onClick = onToggleFavorite

@@ -63,7 +63,11 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle assembleRelease bundleRelease
+        run: |
+          gradle assembleRelease bundleRelease
+          # Clear names for testers and stores: SIDAmp-<version>.apk / .aab (signed with the release key).
+          cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/SIDAmp-${APP_VERSION}.apk" || true
+          cp app/build/outputs/bundle/release/app-release.aab "app/build/outputs/bundle/release/SIDAmp-${APP_VERSION}.aab" || true
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
@@ -88,7 +92,8 @@ jobs:
         with:
           prerelease: ${{ contains(github.ref, 'R') || contains(github.ref, 'rc') || contains(github.ref, 'RC') }}
           generate_release_notes: true
+          # Only the release-key builds: the debug APK (debug key) stays in the Actions artifacts, so nobody
+          # installs it and then can't update.
           files: |
-            app/build/outputs/apk/debug/sidamp-android-${{ env.APP_VERSION }}-debug.apk
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
+            app/build/outputs/apk/release/SIDAmp-${{ env.APP_VERSION }}.apk
+            app/build/outputs/bundle/release/SIDAmp-${{ env.APP_VERSION }}.aab
