@@ -74,6 +74,8 @@ class SidAudioPlayer(
     private val cast = CastHub.get(appContext)
     /** The next loop starts because the last song ended on its own (no jump: the TV keeps its stream). */
     @Volatile private var naturalTransition = false
+    /** Paused while casting with the TV still holding the stream: unpausing just tells the TV to play on. */
+    @Volatile private var castPaused = false
 
     private var playlistItems: MutableList<MediaItem> = mutableListOf()
     private var currentIndex: Int = 0
@@ -471,7 +473,10 @@ class SidAudioPlayer(
             abandonFocus()
             unregisterNoisyReceiver()
             stopAudioLoop()
-            if (cast.isCasting) cast.pause()
+            if (cast.isCasting) {
+                cast.pause()
+                castPaused = true
+            }
             saveResume() // paused: remember the exact spot
         }
         notifyUiState()
@@ -516,6 +521,7 @@ class SidAudioPlayer(
         }
 
         val targetPos = if (positionMs == C.TIME_UNSET) 0L else positionMs.coerceAtLeast(0L)
+        castPaused = false // a jump: the TV starts over from the new spot
         if (targetIdx != currentIndex) {
             currentIndex = targetIdx
             loadCurrentTrack(targetPos)
@@ -575,6 +581,7 @@ class SidAudioPlayer(
     }
 
     private fun loadCurrentTrack(startPosMs: Long) {
+        castPaused = false // a new song: the TV starts over
         stopAudioLoop()
         val item = playlistItems.getOrNull(currentIndex) ?: return
         val track = repository.findTrack(item.mediaId) ?: return
@@ -709,7 +716,14 @@ class SidAudioPlayer(
         val meta = castMeta()
         val natural = naturalTransition
         naturalTransition = false
-        if (natural && cast.hasListener) cast.songChanged(meta) else cast.load(meta)
+        val resuming = castPaused
+        castPaused = false
+        when {
+            // Unpause: the TV still has the stream and its buffer; keep feeding the same stream.
+            resuming && cast.hasListener -> cast.resume()
+            natural && cast.hasListener -> cast.songChanged(meta)
+            else -> cast.load(meta)
+        }
 
         // Wait for the TV to open the stream (it can take a second or two).
         var waitedMs = 0L

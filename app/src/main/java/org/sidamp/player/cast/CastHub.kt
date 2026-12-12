@@ -142,6 +142,9 @@ class CastHub private constructor(context: Context) {
 
     fun pause() { main.post { session?.pause() } }
 
+    /** Unpause on the TV: it plays on from its own buffer, so it resumes at once, at the same spot. */
+    fun resume() { main.post { session?.play() } }
+
     fun setVolume(level: Double) {
         main.post {
             session?.setVolume(level)
