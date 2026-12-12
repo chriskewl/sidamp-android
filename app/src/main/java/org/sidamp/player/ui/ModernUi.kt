@@ -2,12 +2,16 @@ package org.sidamp.player.ui
 
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animate
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.offset
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.animation.core.Animatable
 import org.sidamp.player.media.SongCredits
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -650,30 +654,44 @@ internal fun ModernNowPlaying(
     val artist = shownName(details?.saxSong?.tags?.get("AR") ?: track?.artist ?: "", config)
     val parts = details?.saxSong?.declaredParts ?: track?.declaredParts ?: 1
 
-    // Swipe down anywhere to close, like the sheet: the player follows the finger, then closes
-    // past 120 dp or springs back.
+    // Swipe down anywhere to close, like the sheet: the player follows the finger, then slides
+    // the rest of the way off past 120 dp, or springs back. The offset is plain state (set on
+    // each move, no coroutine per event), and it's never reset while closing, so the player
+    // doesn't jump back to the top before it leaves.
     val closeScope = rememberCoroutineScope()
-    val dragDown = remember { Animatable(0f) }
-    val closeDistance = with(LocalDensity.current) { 120.dp.toPx() }
+    var dragDown by remember { mutableFloatStateOf(0f) }
+    var closing by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val closeDistance = with(density) { 120.dp.toPx() }
+    val screenHeight = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
     Column(
         Modifier
             .fillMaxSize()
-            .offset { IntOffset(0, dragDown.value.roundToInt()) }
+            .offset { IntOffset(0, dragDown.roundToInt()) }
             // The player lies over the Library: catch every tap here, so none reaches a song row underneath.
             .pointerInput(Unit) { detectTapGestures { } }
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, dy ->
+                        if (closing) return@detectVerticalDragGestures
                         change.consume()
-                        closeScope.launch { dragDown.snapTo((dragDown.value + dy).coerceAtLeast(0f)) }
+                        dragDown = (dragDown + dy).coerceAtLeast(0f)
                     },
                     onDragEnd = {
-                        closeScope.launch {
-                            if (dragDown.value > closeDistance) { onClose(); dragDown.snapTo(0f) }
-                            else dragDown.animateTo(0f)
+                        if (closing) return@detectVerticalDragGestures
+                        if (dragDown > closeDistance) {
+                            closing = true
+                            closeScope.launch {
+                                animate(dragDown, screenHeight, animationSpec = tween(180)) { v, _ -> dragDown = v }
+                                onClose()
+                            }
+                        } else {
+                            closeScope.launch { animate(dragDown, 0f, animationSpec = spring()) { v, _ -> dragDown = v } }
                         }
                     },
-                    onDragCancel = { closeScope.launch { dragDown.animateTo(0f) } }
+                    onDragCancel = {
+                        if (!closing) closeScope.launch { animate(dragDown, 0f, animationSpec = spring()) { v, _ -> dragDown = v } }
+                    }
                 )
             }
             .background(ModernPlayerBg)
