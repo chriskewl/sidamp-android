@@ -400,6 +400,7 @@ private fun SidAmpAppContent(
                 liveVoices = liveVoices,
                 artView = artView,
                 onArtView = { artView = it },
+                open = playerOpen,
                 onClose = { playerOpen = false },
                 onOpenSheet = { sheetTab = it },
                 onPlayPause = onPlayPause,

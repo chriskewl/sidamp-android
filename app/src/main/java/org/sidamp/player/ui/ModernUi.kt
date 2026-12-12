@@ -2,6 +2,8 @@ package org.sidamp.player.ui
 
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import kotlinx.coroutines.Job
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.animation.core.spring
@@ -646,7 +648,9 @@ internal fun ModernNowPlaying(
     onCycleRepeat: () -> Unit,
     onToggleFavorite: () -> Unit,
     onTempoStep: (Int) -> Unit,
-    onToggleSidModel: () -> Unit
+    onToggleSidModel: () -> Unit,
+    /** True while the player is meant to be showing (false while its close slide plays). */
+    open: Boolean = true
 ) {
     var showSpeed by rememberSaveable { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
@@ -664,6 +668,23 @@ internal fun ModernNowPlaying(
     val density = LocalDensity.current
     val closeDistance = with(density) { 120.dp.toPx() }
     val screenHeight = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    // Only one move at a time: a new drag or a reopen stops a spring or slide still running.
+    var settleJob by remember { mutableStateOf<Job?>(null) }
+    fun settle(to: Float, spec: AnimationSpec<Float>, then: () -> Unit = {}) {
+        settleJob?.cancel()
+        settleJob = closeScope.launch {
+            animate(dragDown, to, animationSpec = spec) { v, _ -> dragDown = v }
+            then()
+        }
+    }
+    // Reopened (even while the close slide was still running): start again at the top.
+    LaunchedEffect(open) {
+        if (open) {
+            settleJob?.cancel()
+            closing = false
+            dragDown = 0f
+        }
+    }
     Column(
         Modifier
             .fillMaxSize()
@@ -672,6 +693,7 @@ internal fun ModernNowPlaying(
             .pointerInput(Unit) { detectTapGestures { } }
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
+                    onDragStart = { if (!closing) settleJob?.cancel() },
                     onVerticalDrag = { change, dy ->
                         if (closing) return@detectVerticalDragGestures
                         change.consume()
@@ -681,16 +703,13 @@ internal fun ModernNowPlaying(
                         if (closing) return@detectVerticalDragGestures
                         if (dragDown > closeDistance) {
                             closing = true
-                            closeScope.launch {
-                                animate(dragDown, screenHeight, animationSpec = tween(180)) { v, _ -> dragDown = v }
-                                onClose()
-                            }
+                            settle(screenHeight, tween(180)) { onClose() }
                         } else {
-                            closeScope.launch { animate(dragDown, 0f, animationSpec = spring()) { v, _ -> dragDown = v } }
+                            settle(0f, spring())
                         }
                     },
                     onDragCancel = {
-                        if (!closing) closeScope.launch { animate(dragDown, 0f, animationSpec = spring()) { v, _ -> dragDown = v } }
+                        if (!closing) settle(0f, spring())
                     }
                 )
             }
