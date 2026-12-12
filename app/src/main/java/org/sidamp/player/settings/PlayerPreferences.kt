@@ -71,7 +71,11 @@ enum class LyricColorMode(val label: String) {
 enum class LyricStyle(val label: String) {
     HIGHLIGHT("Highlight (Yellow Active Line)"),
     MARKERS("Markers (> Song Colors <)"),
-    REVERSE("Reverse Bar (C64 RVS Style)")
+    REVERSE("Reverse Bar (C64 RVS Style)"),
+    LARGER("Larger (Bigger Active Line)");
+
+    /** Lines already sung turn grey (Highlight and Larger). */
+    val dimsPast: Boolean get() = this == HIGHLIGHT || this == LARGER
 }
 
 /** The app's look: Modern (default) or Retro (C64 font, square corners, the C64 edition's PETSCII buttons). */

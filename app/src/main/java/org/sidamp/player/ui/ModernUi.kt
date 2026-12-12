@@ -1108,7 +1108,7 @@ internal fun ModernSettingsScreen(
             SegRow("Colors", listOf(LyricColorMode.MONOCHROME_WHITE, LyricColorMode.ORIGINAL_C64), config.lyricColorMode,
                 { if (it == LyricColorMode.ORIGINAL_C64) "C64 colors" else "White" }, onLyricColor)
             SegRow("Current line", LyricStyle.entries, config.lyricStyle,
-                { when (it) { LyricStyle.HIGHLIGHT -> "Highlight"; LyricStyle.MARKERS -> "Markers"; LyricStyle.REVERSE -> "Reverse" } }, onLyricStyle)
+                { when (it) { LyricStyle.HIGHLIGHT -> "Highlight"; LyricStyle.MARKERS -> "Markers"; LyricStyle.REVERSE -> "Reverse"; LyricStyle.LARGER -> "Larger" } }, onLyricStyle)
 
             SectionLabel("Online")
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {

@@ -764,8 +764,16 @@ internal fun LyricRow(
                 append(middle.subSequence(1.coerceAtMost(middle.length), (middle.length - 1).coerceAtLeast(1)))
                 withStyle(SpanStyle(color = C64Yellow)) { append("<") }
             }
-            else -> buildColoredOrMonoC64(line, colorMode, isPast = isPast && style == LyricStyle.HIGHLIGHT)
+            isCurrent && style == LyricStyle.LARGER -> {
+                // The sung line, larger: trimmed so it fits (wrapping to a second row if it must).
+                val full = buildColoredOrMonoC64(line, colorMode, isPast = false)
+                val start = full.text.indexOfFirst { it != ' ' }.coerceAtLeast(0)
+                val end = (full.text.indexOfLast { it != ' ' } + 1).coerceAtLeast(start)
+                full.subSequence(start, end)
+            }
+            else -> buildColoredOrMonoC64(line, colorMode, isPast = isPast && style.dimsPast)
         }
+        val larger = isCurrent && style == LyricStyle.LARGER
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -775,9 +783,10 @@ internal fun LyricRow(
         ) {
             Text(
                 text = annotated,
-                style = tightStyle,
-                maxLines = 1,
-                softWrap = false
+                style = if (larger) tightStyle.copy(fontSize = c64CellSp * 1.4f, lineHeight = c64CellSp * 1.6f) else tightStyle,
+                textAlign = TextAlign.Center,
+                maxLines = if (larger) 2 else 1,
+                softWrap = larger
             )
         }
     } else {
@@ -804,7 +813,7 @@ internal fun LyricRow(
                     }
                 }
                 colorMode == LyricColorMode.MONOCHROME_WHITE -> buildAnnotatedString {
-                    val c = if (isPast && style == LyricStyle.HIGHLIGHT) C64LightGrey else LyricMonochromeWhite
+                    val c = if (isPast && style.dimsPast) C64LightGrey else LyricMonochromeWhite
                     withStyle(SpanStyle(color = c)) {
                         append(line.plainText.trim().ifBlank { " " })
                     }
@@ -821,10 +830,13 @@ internal fun LyricRow(
                     }
                 }
             }
+            val larger = isCurrent && style == LyricStyle.LARGER
             Text(
                 text = textAnnotated,
                 fontFamily = FontFamily.SansSerif,
-                fontSize = 16.sp,
+                fontSize = if (larger) 22.sp else 16.sp,
+                fontWeight = if (larger) FontWeight.Bold else null,
+                lineHeight = if (larger) 28.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
                 textAlign = TextAlign.Center
             )
             if (isCurrent && style == LyricStyle.MARKERS) {
