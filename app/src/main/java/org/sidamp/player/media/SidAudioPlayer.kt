@@ -72,6 +72,12 @@ class SidAudioPlayer(
 
     private var playbackStateFlag: Int = Player.STATE_IDLE
     private var shuffleFlag: Boolean = false
+    /**
+     * Shuffle reorders the queue itself (the playing song first, then the rest at random), so
+     * Up next, the car's queue and next/previous all agree. This holds the order from before
+     * shuffle was turned on, to go back to when it's turned off. Null while shuffle is off.
+     */
+    private var unshuffledItems: MutableList<MediaItem>? = null
     private var repeatModeFlag: Int = Player.REPEAT_MODE_ALL
 
     private var renderJob: Job? = null
@@ -181,6 +187,26 @@ class SidAudioPlayer(
         }
     }
 
+    /** Shuffles the queue: the playing song stays, everything else follows in a random order. */
+    private fun shuffleQueue() {
+        if (unshuffledItems == null) unshuffledItems = playlistItems.toMutableList()
+        val current = playlistItems.getOrNull(currentIndex) ?: return
+        val rest = playlistItems.filterIndexed { i, _ -> i != currentIndex }.shuffled()
+        playlistItems = (listOf(current) + rest).toMutableList()
+        currentIndex = 0
+    }
+
+    /** Back to the order from before shuffle, at the song that's playing. */
+    private fun unshuffleQueue() {
+        val original = unshuffledItems ?: return
+        unshuffledItems = null
+        val currentId = playlistItems.getOrNull(currentIndex)?.mediaId
+        // The playing item carries the loaded art and credits: keep that copy.
+        val current = playlistItems.getOrNull(currentIndex)
+        playlistItems = original.map { if (it.mediaId == currentId && current != null) current else it }.toMutableList()
+        currentIndex = playlistItems.indexOfFirst { it.mediaId == currentId }.coerceAtLeast(0)
+    }
+
     private fun itemFor(track: PlayableTrack): MediaItem = track.toMediaItem(
         packageName = appContext.packageName,
         isFavorite = track.id in repository.config.value.favorites
@@ -202,6 +228,7 @@ class SidAudioPlayer(
         repeatModeFlag = resume.repeatMode
         val savedIndex = resume.mediaId?.let { id -> queue.indexOfFirst { it.id == id } } ?: -1
         currentIndex = if (savedIndex >= 0) savedIndex else 0
+        if (shuffleFlag) shuffleQueue()
         // Missing song (folder removed, file deleted): start at the top instead.
         loadCurrentTrack(if (savedIndex >= 0) resume.positionMs else 0L)
     }
@@ -209,6 +236,10 @@ class SidAudioPlayer(
     /** Keeps the queue matching the library as folders finish scanning or songs are added. */
     private fun syncQueueWithLibrary(tracks: List<PlayableTrack>) {
         if (playlistItems.isEmpty() || tracks.isEmpty()) return
+        if (unshuffledItems != null) {
+            syncShuffledQueue(tracks)
+            return
+        }
         val currentId = playlistItems.getOrNull(currentIndex)?.mediaId
         val oldIds = playlistItems.map { it.mediaId }
         val newItems: MutableList<MediaItem> = if (queueFollowsLibrary) {
@@ -242,7 +273,7 @@ class SidAudioPlayer(
         return PlayerPreferences.ResumeState(
             mediaId = id,
             positionMs = if (playbackStateFlag == Player.STATE_READY) mixer.currentPositionMs() else 0L,
-            queueIds = if (queueFollowsLibrary) null else playlistItems.map { it.mediaId },
+            queueIds = if (queueFollowsLibrary) null else (unshuffledItems ?: playlistItems).map { it.mediaId },
             shuffle = shuffleFlag,
             repeatMode = repeatModeFlag
         )
@@ -335,6 +366,34 @@ class SidAudioPlayer(
             .build()
     }
 
+    /** Shuffle on: drop songs that left the library, and put new ones at random spots after the playing one. */
+    private fun syncShuffledQueue(tracks: List<PlayableTrack>) {
+        val original = unshuffledItems ?: return
+        val currentId = playlistItems.getOrNull(currentIndex)?.mediaId
+        val known = tracks.map { it.id }.toHashSet()
+        val newOriginal: MutableList<MediaItem> = if (queueFollowsLibrary) {
+            val byId = original.associateBy { it.mediaId }
+            tracks.map { t -> byId[t.id] ?: itemFor(t) }.toMutableList()
+        } else {
+            original.filter { it.mediaId in known || it.mediaId == currentId }.toMutableList()
+        }
+        val oldIds = playlistItems.map { it.mediaId }
+        val kept = playlistItems.filter { it.mediaId in known || it.mediaId == currentId }.toMutableList()
+        val keptIds = kept.map { it.mediaId }.toHashSet()
+        val added = newOriginal.filter { it.mediaId !in keptIds }
+        val index = kept.indexOfFirst { it.mediaId == currentId }.coerceAtLeast(0)
+        for (item in added) {
+            val at = (index + 1..kept.size).random()
+            kept.add(at, item)
+        }
+        unshuffledItems = newOriginal
+        if (kept.map { it.mediaId } == oldIds) return
+        playlistItems = kept
+        currentIndex = kept.indexOfFirst { it.mediaId == currentId }.coerceAtLeast(0)
+        notifyUiState()
+        saveResume()
+    }
+
     override fun handlePrepare(): ListenableFuture<*> {
         // Still reloading the library at startup: the restore will load the song (and play it if
         // play was pressed meanwhile), so don't build a queue from a half-loaded library.
@@ -348,6 +407,8 @@ class SidAudioPlayer(
                     it.toMediaItem(packageName = pkg, isFavorite = it.id in repository.config.value.favorites)
                 }.toMutableList()
                 currentIndex = 0
+                unshuffledItems = null
+                if (shuffleFlag) shuffleQueue()
             }
         }
         if (playlistItems.isNotEmpty() && playbackStateFlag == Player.STATE_IDLE) {
@@ -396,6 +457,8 @@ class SidAudioPlayer(
         playlistItems = mediaItems.toMutableList()
         queueFollowsLibrary = mediaItems.map { it.mediaId } == repository.tracks.value.map { it.id }
         currentIndex = if (startIndex == C.INDEX_UNSET) 0 else startIndex.coerceIn(0, (playlistItems.size - 1).coerceAtLeast(0))
+        unshuffledItems = null
+        if (shuffleFlag) shuffleQueue()
         val pos = if (startPositionMs == C.TIME_UNSET) 0L else startPositionMs.coerceAtLeast(0L)
         if (playlistItems.isNotEmpty()) {
             loadCurrentTrack(pos)
@@ -436,7 +499,10 @@ class SidAudioPlayer(
     }
 
     override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean): ListenableFuture<*> {
-        shuffleFlag = shuffleModeEnabled
+        if (shuffleModeEnabled != shuffleFlag) {
+            shuffleFlag = shuffleModeEnabled
+            if (shuffleModeEnabled) shuffleQueue() else unshuffleQueue()
+        }
         notifyUiState()
         saveResume()
         return Futures.immediateVoidFuture()
@@ -632,9 +698,10 @@ class SidAudioPlayer(
 
     private fun nextIndex(manual: Boolean): Int {
         if (playlistItems.size <= 1) return 0
-        if (shuffleFlag) {
-            val candidates = playlistItems.indices.filter { it != currentIndex }
-            return candidates.random()
+        // Shuffle: the queue is already in random order. At its end, deal a new random order and go on.
+        if (shuffleFlag && currentIndex + 1 >= playlistItems.size) {
+            shuffleQueue()
+            return 1
         }
         return if (currentIndex + 1 < playlistItems.size) {
             currentIndex + 1

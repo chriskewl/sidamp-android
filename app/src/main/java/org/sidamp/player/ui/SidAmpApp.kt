@@ -216,6 +216,21 @@ private fun SidAmpAppContent(
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
 
+    // The player's queue in play order (shuffled when shuffle is on), for Up next.
+    var queueIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    DisposableEffect(controller) {
+        val c = controller
+        fun readQueue() {
+            if (c != null) queueIds = List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId }
+        }
+        readQueue()
+        val listener = object : Player.Listener {
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = readQueue()
+        }
+        c?.addListener(listener)
+        onDispose { c?.removeListener(listener) }
+    }
+
     LaunchedEffect(controller) {
         while (true) {
             if (controller != null) {
@@ -410,14 +425,22 @@ private fun SidAmpAppContent(
         PlayerSheet(
             repository = repository,
             initialTab = tab,
-            tracks = tracks,
+            tracks = run {
+                val byId = tracks.associateBy { it.id }
+                queueIds.mapNotNull { byId[it] }.ifEmpty { tracks }
+            },
             currentTrack = currentTrack,
             details = activeDetails,
             config = config,
             isPlaying = isPlaying,
             liveLyricIndex = liveLyricIdx,
             onDismiss = { sheetTab = null },
-            onPlayTrack = { playTrack(it) },
+            // A song in Up next: jump to it in the queue as it stands (keeps the shuffled order).
+            onPlayTrack = { t ->
+                val at = queueIds.indexOf(t.id)
+                val c = controller
+                if (at >= 0 && c != null) { c.seekTo(at, 0L); c.play() } else playTrack(t)
+            },
             onPlayPause = onPlayPause,
             onNext = onNext,
             onShuffle = onToggleShuffle,
