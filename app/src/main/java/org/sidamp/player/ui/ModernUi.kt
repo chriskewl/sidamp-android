@@ -699,13 +699,13 @@ internal fun ModernNowPlaying(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // Handle at the top: shows the player can be swiped down to minimize (tap it to close too).
+        // Handle at the top: only a sign that the player swipes down to minimize (no tap of its own,
+        // so a swipe that starts on it goes to the player's swipe).
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(16.dp)
-                .clickable(role = Role.Button, onClickLabel = "Minimize player", onClick = onClose)
         ) {
             Box(Modifier.width(36.dp).height(4.dp).clip(rs(2.dp)).background(Color(0x4DFFFFFF)))
         }
