@@ -110,6 +110,8 @@ data class SidAmpConfig(
     /** SIDAmp's own volume, 0-100, apart from the phone's. */
     val masterVolume: Int = 75,
     val monoMirrorSecondSid: Boolean = true,
+    /** Casting to TVs and speakers: off by default (no Cast button and no network use while off). */
+    val castingEnabled: Boolean = false,
     val gapKillerMode: GapKillerMode = GapKillerMode.NATURAL_1S,
     val lyricFontMode: LyricFontMode = LyricFontMode.C64,
     val lyricColorMode: LyricColorMode = LyricColorMode.MONOCHROME_WHITE,
@@ -129,6 +131,7 @@ class PlayerPreferences(private val context: Context) {
         private val KEY_STEREO_SEP = floatPreferencesKey("stereo_separation")
         private val KEY_MASTER_VOLUME = intPreferencesKey("master_volume")
         private val KEY_MONO_MIRROR = booleanPreferencesKey("mono_mirror")
+        private val KEY_CASTING = booleanPreferencesKey("casting_enabled")
         private val KEY_GAP_MODE = stringPreferencesKey("gap_killer_mode")
         private val KEY_LEGACY_GAPLESS = booleanPreferencesKey("gapless")
         private val KEY_LYRIC_FONT = stringPreferencesKey("lyric_font_mode")
@@ -209,6 +212,7 @@ class PlayerPreferences(private val context: Context) {
             stereoSeparation = (prefs[KEY_STEREO_SEP] ?: 0.75f).coerceIn(0f, 1f),
             masterVolume = (prefs[KEY_MASTER_VOLUME] ?: 75).coerceIn(0, 100),
             monoMirrorSecondSid = prefs[KEY_MONO_MIRROR] ?: true,
+            castingEnabled = prefs[KEY_CASTING] ?: false,
             gapKillerMode = runCatching {
                 prefs[KEY_GAP_MODE]?.let { GapKillerMode.valueOf(it) } ?: defaultGap
             }.getOrDefault(GapKillerMode.NATURAL_1S),
@@ -252,6 +256,10 @@ class PlayerPreferences(private val context: Context) {
 
     suspend fun setStereoSeparation(sep: Float) {
         context.sidAmpDataStore.edit { it[KEY_STEREO_SEP] = sep.coerceIn(0f, 1f) }
+    }
+
+    suspend fun setCastingEnabled(enabled: Boolean) {
+        context.sidAmpDataStore.edit { it[KEY_CASTING] = enabled }
     }
 
     suspend fun setMonoMirror(enabled: Boolean) {

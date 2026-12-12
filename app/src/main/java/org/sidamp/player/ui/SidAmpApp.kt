@@ -247,6 +247,21 @@ private fun SidAmpAppContent(
 
     val currentTrack = tracks.firstOrNull { it.id == currentMediaId } ?: tracks.firstOrNull()
 
+    // Casting (Settings > Casting, off by default): look for TVs only while the app is on screen.
+    val castHub = remember { org.sidamp.player.cast.CastHub.get(appContext) }
+    val castState by castHub.state.collectAsState()
+    var castSheet by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleStartEffect(config.castingEnabled) {
+        if (config.castingEnabled) castHub.discovery.start() else castHub.discovery.stop()
+        onStopOrDispose { castHub.discovery.stop() }
+    }
+    LaunchedEffect(castState.error) {
+        castState.error?.let { msg ->
+            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+            castHub.clearError()
+        }
+    }
+
     // Startup: saved folders, disk images and files are reloading; the last song comes back after.
     if (!libraryReady) {
         LoadingLibraryScreen(songsFound = tracks.size)
@@ -350,6 +365,10 @@ private fun SidAmpAppContent(
                 onStereo = { scope.launch { repository.preferences.setStereoSeparation(it) } },
                 onVolume = { scope.launch { repository.preferences.setMasterVolume(it) } },
                 onMonoMirror = { scope.launch { repository.preferences.setMonoMirror(it) } },
+                onCasting = { on ->
+                    scope.launch { repository.preferences.setCastingEnabled(on) }
+                    if (!on) org.sidamp.player.cast.CastHub.get(appContext).disconnect()
+                },
                 onGapKiller = { scope.launch { repository.preferences.setGapKillerMode(it) } },
                 onSongNames = { scope.launch { repository.preferences.setSongNameStyle(it) } },
                 onLyricFont = { scope.launch { repository.preferences.setLyricFontMode(it) } },
@@ -401,6 +420,9 @@ private fun SidAmpAppContent(
                 artView = artView,
                 onArtView = { artView = it },
                 open = playerOpen,
+                castEnabled = config.castingEnabled,
+                castState = castState,
+                onCast = { castSheet = true },
                 onClose = { playerOpen = false },
                 onOpenSheet = { sheetTab = it },
                 onPlayPause = onPlayPause,
@@ -420,6 +442,10 @@ private fun SidAmpAppContent(
                 }
             )
         }
+    }
+
+    if (castSheet) {
+        CastSheet(castHub, shownName(currentTrack?.title ?: "", config)) { castSheet = false }
     }
 
     sheetTab?.let { tab ->

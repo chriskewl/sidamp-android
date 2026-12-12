@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Local playback permissions. No tracking. INTERNET is added only with the first opt-in online feature. -->
+    <!-- No tracking. The network is used only by opt-in features that are off by default:
+         casting (Settings > Casting) finds Cast devices on the local Wi-Fi and streams the song to them.
+         Nothing is sent beyond the home network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />

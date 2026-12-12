@@ -33,9 +33,17 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.sidamp.player.engine.MultiSidMixer
+import org.sidamp.player.cast.CastHub
+import org.sidamp.player.cast.CastMeta
+import org.sidamp.player.cast.CastState
+import kotlinx.coroutines.delay
 
 /** How long a new loop or song load waits for a stopping loop to finish its last write. */
 private const val STOP_WAIT_MS = 500L
+/** While casting, render this far ahead of the clock so the TV's buffer never runs dry. */
+private const val CAST_LEAD_US = 1_000_000L
+/** The TV gets this long to open the stream before casting gives up with a message. */
+private const val LISTENER_TIMEOUT_MS = 12_000L
 
 /**
  * Custom Jetpack Media3 SimpleBasePlayer backed by MultiSidMixer + Hardware-Native PCM AudioTrack.
@@ -61,6 +69,11 @@ class SidAudioPlayer(
         ?: 48000
 
     private val mixer = MultiSidMixer(sampleRate = sampleRate)
+
+    /** Casting: while a TV is connected the sound goes there instead of this phone's speaker. */
+    private val cast = CastHub.get(appContext)
+    /** The next loop starts because the last song ended on its own (no jump: the TV keeps its stream). */
+    @Volatile private var naturalTransition = false
 
     private var playlistItems: MutableList<MediaItem> = mutableListOf()
     private var currentIndex: Int = 0
@@ -163,6 +176,22 @@ class SidAudioPlayer(
     }
 
     init {
+        scope.launch {
+            // Casting started or stopped: move the sound between the phone and the TV.
+            var wasCasting = cast.isCasting
+            cast.state.collect { st ->
+                val casting = st.phase == CastState.Phase.CASTING
+                if (casting != wasCasting) {
+                    wasCasting = casting
+                    mainHandler.post {
+                        if (renderJob?.isActive == true) {
+                            stopAudioLoop()
+                            startAudioLoop()
+                        }
+                    }
+                }
+            }
+        }
         scope.launch {
             repository.config.collect { cfg ->
                 mixer.sidModel = cfg.sidModel
@@ -442,6 +471,7 @@ class SidAudioPlayer(
             abandonFocus()
             unregisterNoisyReceiver()
             stopAudioLoop()
+            if (cast.isCasting) cast.pause()
             saveResume() // paused: remember the exact spot
         }
         notifyUiState()
@@ -491,6 +521,10 @@ class SidAudioPlayer(
             loadCurrentTrack(targetPos)
         } else {
             mixer.seekToMs(targetPos)
+            if (cast.isCasting && renderJob?.isActive == true) {
+                stopAudioLoop()
+                startAudioLoop() // a jump: the TV starts again from here
+            }
             repository.updateLiveTelemetry(mixer.activeLyricIndex, mixer.snapshotVoices())
             notifyUiState()
             saveResume()
@@ -590,6 +624,12 @@ class SidAudioPlayer(
             previous?.let { withTimeoutOrNull(STOP_WAIT_MS) { it.join() } }
             runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
 
+            if (cast.isCasting) {
+                runCastLoop()
+                return@launch
+            }
+            naturalTransition = false
+
             val framesPerBlock = 960 // Exact 20ms block at 48kHz
             val minBufBytes = AudioTrack.getMinBufferSize(
                 sampleRate,
@@ -646,6 +686,66 @@ class SidAudioPlayer(
         }
     }
 
+    /** The song's details for the TV, from the playing item (title, artist, credit line, cover). */
+    private fun castMeta(): CastMeta {
+        val md = playlistItems.getOrNull(currentIndex)?.mediaMetadata
+        return CastMeta(
+            title = md?.title?.toString() ?: "SIDAmp",
+            artist = md?.artist?.toString().orEmpty(),
+            line = md?.albumTitle?.toString().orEmpty(),
+            art = md?.artworkData
+        )
+    }
+
+    /**
+     * Casting: the same render as the phone, but each block goes to the AAC stream for the TV,
+     * paced by the clock (a little ahead, so the TV's buffer stays full). After a jump the song
+     * waits until the TV has the stream open, so it starts on the TV from the right spot.
+     */
+    private suspend fun kotlinx.coroutines.CoroutineScope.runCastLoop() {
+        val framesPerBlock = 960
+        val pcmBuffer = ShortArray(framesPerBlock * 2)
+        var uiCounter = 0
+        val meta = castMeta()
+        val natural = naturalTransition
+        naturalTransition = false
+        if (natural && cast.hasListener) cast.songChanged(meta) else cast.load(meta)
+
+        // Wait for the TV to open the stream (it can take a second or two).
+        var waitedMs = 0L
+        while (isActive && playWhenReadyFlag && cast.isCasting && !cast.hasListener) {
+            delay(50)
+            waitedMs += 50
+            if (waitedMs > LISTENER_TIMEOUT_MS) {
+                cast.reportUnreachable()
+                return
+            }
+        }
+        val startNs = System.nanoTime()
+        var producedUs = 0L
+        while (isActive && playWhenReadyFlag && cast.isCasting) {
+            val aheadUs = producedUs - (System.nanoTime() - startNs) / 1000
+            if (aheadUs > CAST_LEAD_US) {
+                delay((aheadUs - CAST_LEAD_US) / 1000 + 1)
+                continue
+            }
+            val frames = mixer.renderStereoPcm(pcmBuffer, framesPerBlock)
+            if (frames > 0) {
+                cast.writePcm(pcmBuffer, frames, sampleRate)
+                producedUs += frames * 1_000_000L / sampleRate
+            }
+            if (uiCounter++ % 2 == 0) {
+                repository.updateLiveTelemetry(mixer.activeLyricIndex, mixer.snapshotVoices())
+            }
+            if (uiCounter % 20 == 0) notifyUiState()
+            if (uiCounter % 250 == 0) mainHandler.post { saveResume() }
+            if (frames < framesPerBlock || mixer.isSongFinished()) {
+                onTrackNaturallyCompleted()
+                break
+            }
+        }
+    }
+
     /**
      * Stops playback output immediately: the loop is cancelled and its AudioTrack is paused and
      * flushed right away, so no buffered audio of the old song is heard (the "blip" when
@@ -672,6 +772,7 @@ class SidAudioPlayer(
         mainHandler.post {
             when (repeatModeFlag) {
                 Player.REPEAT_MODE_ONE -> {
+                    naturalTransition = true
                     mixer.seekToMs(0L)
                     if (playWhenReadyFlag && requestFocus()) startAudioLoop()
                     invalidateState()
@@ -679,6 +780,7 @@ class SidAudioPlayer(
                 Player.REPEAT_MODE_OFF -> {
                     if (currentIndex + 1 < playlistItems.size || shuffleFlag) {
                         currentIndex = nextIndex(manual = false)
+                        naturalTransition = true
                         loadCurrentTrack(0L)
                     } else {
                         playWhenReadyFlag = false
@@ -690,6 +792,7 @@ class SidAudioPlayer(
                 }
                 else -> {
                     currentIndex = nextIndex(manual = false)
+                    naturalTransition = true
                     loadCurrentTrack(0L)
                 }
             }

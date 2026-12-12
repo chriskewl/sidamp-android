@@ -650,7 +650,10 @@ internal fun ModernNowPlaying(
     onTempoStep: (Int) -> Unit,
     onToggleSidModel: () -> Unit,
     /** True while the player is meant to be showing (false while its close slide plays). */
-    open: Boolean = true
+    open: Boolean = true,
+    castEnabled: Boolean = false,
+    castState: org.sidamp.player.cast.CastState = org.sidamp.player.cast.CastState(),
+    onCast: () -> Unit = {}
 ) {
     var showSpeed by rememberSaveable { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
@@ -731,6 +734,8 @@ internal fun ModernNowPlaying(
                     ) { Text(v.label, color = if (on) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (castEnabled) CastButton(castState, onCast)
             Box {
                 RoundIconButton(Icons.Default.MoreVert, "More options") { moreMenu = true }
                 DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
@@ -740,6 +745,7 @@ internal fun ModernNowPlaying(
                         leadingIcon = { Icon(if (isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder, null) },
                         onClick = { moreMenu = false; onToggleFavorite() })
                 }
+            }
             }
         }
 
@@ -871,6 +877,8 @@ internal fun ModernNowPlaying(
         }
 
         Spacer(Modifier.weight(1f))
+        CastBar(castState, onCast)
+
         // Tabs: tap one to open the sheet there.
         Column(
             Modifier
@@ -1022,7 +1030,8 @@ internal fun ModernSettingsScreen(
     onLyricStyle: (LyricStyle) -> Unit,
     onTheme: (AppTheme) -> Unit,
     onCarCover: (CarCover) -> Unit = {},
-    onNoPicture: (NoPictureCover) -> Unit = {}
+    onNoPicture: (NoPictureCover) -> Unit = {},
+    onCasting: (Boolean) -> Unit = {}
 ) {
     var picker by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(ModernBg).statusBarsPadding()) {
@@ -1087,6 +1096,14 @@ internal fun ModernSettingsScreen(
                     else -> "Find new songs and drop ones you deleted"
                 },
                 onClick = { if (!scanning) onRescan() }
+            )
+
+            SectionLabel("Casting")
+            SwitchRow(
+                "Cast to TVs and speakers",
+                if (config.castingEnabled) "Shows the Cast button and looks for Chromecasts on your Wi-Fi."
+                else "Shows the Cast button and looks for Chromecasts on your Wi-Fi. Off by default; nothing is sent until you pick a device. With this off, SIDAmp never uses the network.",
+                config.castingEnabled, onCasting
             )
 
             SectionLabel("Android Auto and lock screen")
