@@ -2,6 +2,12 @@ package org.sidamp.player.ui
 
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.offset
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.Animatable
 import org.sidamp.player.media.SongCredits
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -644,11 +650,32 @@ internal fun ModernNowPlaying(
     val artist = shownName(details?.saxSong?.tags?.get("AR") ?: track?.artist ?: "", config)
     val parts = details?.saxSong?.declaredParts ?: track?.declaredParts ?: 1
 
+    // Swipe down anywhere to close, like the sheet: the player follows the finger, then closes
+    // past 120 dp or springs back.
+    val closeScope = rememberCoroutineScope()
+    val dragDown = remember { Animatable(0f) }
+    val closeDistance = with(LocalDensity.current) { 120.dp.toPx() }
     Column(
         Modifier
             .fillMaxSize()
+            .offset { IntOffset(0, dragDown.value.roundToInt()) }
             // The player lies over the Library: catch every tap here, so none reaches a song row underneath.
             .pointerInput(Unit) { detectTapGestures { } }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onVerticalDrag = { change, dy ->
+                        change.consume()
+                        closeScope.launch { dragDown.snapTo((dragDown.value + dy).coerceAtLeast(0f)) }
+                    },
+                    onDragEnd = {
+                        closeScope.launch {
+                            if (dragDown.value > closeDistance) { onClose(); dragDown.snapTo(0f) }
+                            else dragDown.animateTo(0f)
+                        }
+                    },
+                    onDragCancel = { closeScope.launch { dragDown.animateTo(0f) } }
+                )
+            }
             .background(ModernPlayerBg)
             .statusBarsPadding()
             .navigationBarsPadding()
