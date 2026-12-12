@@ -304,8 +304,11 @@ class SidAudioPlayer(
             .build()
 
         val itemDataList = playlistItems.mapIndexed { index, item ->
+            // The listed length, never the growing one: a song that plays past its LN would
+            // otherwise send Android Auto a new duration every 0.4 s, and the car redraws its
+            // whole card (art and background) each time.
             val durUs = if (index == currentIndex && currentDurationMs > 0) {
-                mixer.durationMs() * 1000L
+                mixer.listedDurationMs() * 1000L
             } else {
                 val trackDur = repository.findTrack(item.mediaId)?.durationMs ?: 0L
                 if (trackDur > 0) trackDur * 1000L else C.TIME_UNSET
@@ -326,7 +329,7 @@ class SidAudioPlayer(
             .setCurrentMediaItemIndex(
                 if (itemDataList.isEmpty()) C.INDEX_UNSET else currentIndex.coerceIn(0, itemDataList.lastIndex)
             )
-            .setContentPositionMs { mixer.currentPositionMs() }
+            .setContentPositionMs { minOf(mixer.currentPositionMs(), mixer.listedDurationMs()) }
             .setShuffleModeEnabled(shuffleFlag)
             .setRepeatMode(repeatModeFlag)
             .build()

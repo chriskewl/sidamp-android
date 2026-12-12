@@ -203,6 +203,9 @@ class MultiSidMixer(
 
     fun durationMs(): Long = maxOf(nominalDurationMs, currentPositionMs())
 
+    /** The song's listed length (LN, or the pre-scan): fixed for the whole song. */
+    fun listedDurationMs(): Long = nominalDurationMs
+
     @Synchronized
     fun isSongFinished(): Boolean {
         if (engines.isEmpty()) return true
