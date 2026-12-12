@@ -2,12 +2,12 @@ package org.sidamp.player.ui
 
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
 import kotlinx.coroutines.Job
-import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animate
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -658,61 +658,43 @@ internal fun ModernNowPlaying(
     val artist = shownName(details?.saxSong?.tags?.get("AR") ?: track?.artist ?: "", config)
     val parts = details?.saxSong?.declaredParts ?: track?.declaredParts ?: 1
 
-    // Swipe down anywhere to close, like the sheet: the player follows the finger, then slides
-    // the rest of the way off past 120 dp, or springs back. The offset is plain state (set on
-    // each move, no coroutine per event), and it's never reset while closing, so the player
-    // doesn't jump back to the top before it leaves.
+    // Swipe down anywhere to close, like the sheet: the player follows the finger; let go past
+    // 120 dp (or flick down) and it closes, sliding on from where it is; otherwise it springs back.
+    // The drag is read outside the offset, so moving the player never changes what the finger
+    // reads (that feedback made it stutter), and nothing but a reopen resets it.
     val closeScope = rememberCoroutineScope()
     var dragDown by remember { mutableFloatStateOf(0f) }
-    var closing by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val closeDistance = with(density) { 120.dp.toPx() }
-    val screenHeight = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
-    // Only one move at a time: a new drag or a reopen stops a spring or slide still running.
     var settleJob by remember { mutableStateOf<Job?>(null) }
-    fun settle(to: Float, spec: AnimationSpec<Float>, then: () -> Unit = {}) {
-        settleJob?.cancel()
-        settleJob = closeScope.launch {
-            animate(dragDown, to, animationSpec = spec) { v, _ -> dragDown = v }
-            then()
-        }
-    }
-    // Reopened (even while the close slide was still running): start again at the top.
+    val dragState = rememberDraggableState { dy -> dragDown = (dragDown + dy).coerceAtLeast(0f) }
     LaunchedEffect(open) {
         if (open) {
             settleJob?.cancel()
-            closing = false
             dragDown = 0f
         }
     }
     Column(
         Modifier
             .fillMaxSize()
-            .offset { IntOffset(0, dragDown.roundToInt()) }
             // The player lies over the Library: catch every tap here, so none reaches a song row underneath.
             .pointerInput(Unit) { detectTapGestures { } }
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragStart = { if (!closing) settleJob?.cancel() },
-                    onVerticalDrag = { change, dy ->
-                        if (closing) return@detectVerticalDragGestures
-                        change.consume()
-                        dragDown = (dragDown + dy).coerceAtLeast(0f)
-                    },
-                    onDragEnd = {
-                        if (closing) return@detectVerticalDragGestures
-                        if (dragDown > closeDistance) {
-                            closing = true
-                            settle(screenHeight, tween(180)) { onClose() }
-                        } else {
-                            settle(0f, spring())
+            .draggable(
+                state = dragState,
+                orientation = Orientation.Vertical,
+                onDragStarted = { settleJob?.cancel() },
+                onDragStopped = { velocity ->
+                    if (dragDown > closeDistance || (velocity > 1500f && dragDown > 0f)) {
+                        onClose()
+                    } else {
+                        settleJob?.cancel()
+                        settleJob = closeScope.launch {
+                            animate(dragDown, 0f, animationSpec = spring()) { v, _ -> dragDown = v }
                         }
-                    },
-                    onDragCancel = {
-                        if (!closing) settle(0f, spring())
                     }
-                )
-            }
+                }
+            )
+            .offset { IntOffset(0, dragDown.roundToInt()) }
             .background(ModernPlayerBg)
             .statusBarsPadding()
             .navigationBarsPadding()
