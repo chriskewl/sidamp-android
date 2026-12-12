@@ -699,10 +699,20 @@ internal fun ModernNowPlaying(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
+        // Handle at the top: shows the player can be swiped down to minimize (tap it to close too).
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(16.dp)
+                .clickable(role = Role.Button, onClickLabel = "Minimize player", onClick = onClose)
+        ) {
+            Box(Modifier.width(36.dp).height(4.dp).clip(rs(2.dp)).background(Color(0x4DFFFFFF)))
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp)
+            modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp)
         ) {
             RoundIconButton(Icons.Default.KeyboardArrowDown, "Close player", iconSize = 28.dp, onClick = onClose)
             Row(
@@ -861,36 +871,12 @@ internal fun ModernNowPlaying(
         }
 
         Spacer(Modifier.weight(1f))
-        // Pull-up handle and tabs: swipe up here (or tap the handle) to open the sheet at Up next.
-        val density = LocalDensity.current
+        // Tabs: tap one to open the sheet there.
         Column(
             Modifier
                 .fillMaxWidth()
                 .padding(bottom = 8.dp)
-                .pointerInput(Unit) {
-                    var pulled = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { pulled = 0f },
-                        onVerticalDrag = { change, dy ->
-                            pulled += dy
-                            if (pulled < -with(density) { 32.dp.toPx() }) {
-                                pulled = Float.NEGATIVE_INFINITY / 2 // open once per swipe
-                                change.consume()
-                                onOpenSheet(SheetTab.UP_NEXT)
-                            }
-                        }
-                    )
-                }
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .size(width = 72.dp, height = 20.dp)
-                    .clickable(role = Role.Button) { onOpenSheet(SheetTab.UP_NEXT) }
-            ) {
-                Box(Modifier.width(36.dp).height(4.dp).clip(rs(2.dp)).background(Color(0x4DFFFFFF)))
-            }
             Row(Modifier.fillMaxWidth()) {
                 SheetTab.entries.forEach { tab ->
                     Box(
