@@ -1100,8 +1100,8 @@ internal fun ModernSettingsScreen(
 
             SectionLabel("Casting")
             SwitchRow(
-                "Cast to TVs and speakers",
-                if (config.castingEnabled) "Shows the Cast button and looks for Chromecasts on your Wi-Fi."
+                "Cast to TVs and speakers (preview)",
+                if (config.castingEnabled) "Shows the Cast button and looks for Chromecasts on your Wi-Fi. Preview: the TV runs about 10 seconds behind, and song endings can be cut off."
                 else "Shows the Cast button and looks for Chromecasts on your Wi-Fi. Off by default; nothing is sent until you pick a device. With this off, SIDAmp never uses the network.",
                 config.castingEnabled, onCasting
             )
