@@ -125,7 +125,7 @@ Use American spelling everywhere, on-screen text included.
   (removed 2026-12-06; its old PI had no crop byte).
 - The CGSC folders (/CGSC/DC Star, DC Star and Cpr, DC Starr: hundreds of songs, sub-folders, long names).
 
-## Casting (design canvas page "Casting", agreed 2026-12-12; not built yet)
+## Casting (design canvas page "Casting", agreed 2026-12-12; step 1 built 2026-12-12, code in `cast/`)
 - No Google Cast SDK (proprietary): our own Cast v2 client in Kotlin, devices found with Android's NsdManager
   (`_googlecast._tcp`). The phone keeps playing the SID and streams the sound over the local network; nothing
   leaves the home network. Settings > Casting "Cast to TVs and speakers" is off by default (no Cast button, no
@@ -139,4 +139,10 @@ Use American spelling everywhere, on-screen text included.
   Title, artist and "SID by" show on every screen except the screensaver (its card carries the credit).
   TV lyrics follow the phone's lyric settings: font (Modern/C64), colors, and Current line
   (Highlight, Markers, Reverse, Larger).
+- Step 1 code: `CastMessage` (hand-written protobuf framing), `CastSession` (TLS to port 8009, CONNECT, heartbeat,
+  LAUNCH CC1AD845, LOAD/PAUSE/SET_VOLUME/STOP), `CastDiscovery` (NsdManager), `CastStreamServer` (live AAC/ADTS on
+  a local port + /art), `AacStreamEncoder` (MediaCodec), `CastHub` (state for the UI). `SidAudioPlayer.runCastLoop`
+  renders ~1 s ahead of the clock into the stream. A jump (pick, seek, resume) re-LOADs and waits for the TV to
+  open the stream; a song that follows on its own keeps the stream and re-LOADs ~3.5 s later (`TV_DELAY_MS`), the
+  reconnect replaying the new song from its first frame (server backlog), so no song end is cut.
 
