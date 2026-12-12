@@ -124,3 +124,19 @@ Use American spelling everywhere, on-screen text included.
   JOHNNYBGOODE, VAN HALEN) - mono and stereo, most with lyrics. `FASTCAR.SAX` no longer carries a picture
   (removed 2026-12-06; its old PI had no crop byte).
 - The CGSC folders (/CGSC/DC Star, DC Star and Cpr, DC Starr: hundreds of songs, sub-folders, long names).
+
+## Casting (design canvas page "Casting", agreed 2026-12-12; not built yet)
+- No Google Cast SDK (proprietary): our own Cast v2 client in Kotlin, devices found with Android's NsdManager
+  (`_googlecast._tcp`). The phone keeps playing the SID and streams the sound over the local network; nothing
+  leaves the home network. Settings > Casting "Cast to TVs and speakers" is off by default (no Cast button, no
+  network use while off); INTERNET permission arrives with this feature.
+- Phone: Cast button top right of Now Playing; device sheet; yellow "Playing on <TV>" bar; tap Cast again for
+  TV screen, TV volume, Stop casting (back to the phone at the same spot), Switch device.
+- Step 1: Google's Default Media Receiver (album and title). Step 2: a custom SIDAmp receiver page (Chris pays
+  the $5 registration; hosted on GitHub Pages) with TV screens: Album and title (default), Picture, Title card
+  and keys, Title card and lyrics, Big lyrics, SID voices, Screensaver (the .MUS title card alone, jumping to
+  random spots; Normal or Double size), Auto, Cycle; plus a Next up card (last 10 s). No C64-screen mode.
+  Title, artist and "SID by" show on every screen except the screensaver (its card carries the credit).
+  TV lyrics follow the phone's lyric settings: font (Modern/C64), colors, and Current line
+  (Highlight, Markers, Reverse, Larger).
+
