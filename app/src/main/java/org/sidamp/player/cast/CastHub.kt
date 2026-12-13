@@ -166,6 +166,7 @@ class CastHub private constructor(context: Context) {
      * again from here, with this song's details.
      */
     fun load(meta: CastMeta) {
+        lastPageMeta = meta
         if (pageMode) {
             // The page keeps its stream: drop what it has buffered and show the song now.
             sendPage(JSONObject().put("type", "flush"))
@@ -186,6 +187,7 @@ class CastHub private constructor(context: Context) {
      * replays this song from its first note.
      */
     fun songChanged(meta: CastMeta) {
+        lastPageMeta = meta
         if (pageMode) {
             // The page switches the screen when its sound reaches this song's first note.
             val at = if (server.hasPcmListener) server.pcmFramesSent.toDouble() / pcmRate
@@ -235,13 +237,22 @@ class CastHub private constructor(context: Context) {
     }
 
     /** Unpause on the TV: it plays on from its own buffer, so it resumes at once, at the same spot. */
-    fun resume(positionMs: Long = 0, speed: Double = 1.0) {
-        if (pageMode) sendPage(stateJson(true, positionMs, speed)) else main.post { session?.play() }
+    fun resume(positionMs: Long = 0, speed: Double = 1.0, meta: CastMeta? = null) {
+        if (pageMode) {
+            // The TV may have joined since the last song message (or missed it): send the song with every play.
+            (meta ?: lastPageMeta)?.let { lastPageMeta = it; sendPage(songJson(it, at = null)) }
+            sendPage(stateJson(true, positionMs, speed))
+        } else main.post { session?.play() }
     }
 
-    /** Keeps the TV page's time bar in step (about once a second while playing). */
+    private var lastPageMeta: CastMeta? = null
+    private var reports = 0
+
+    /** Keeps the TV page's time bar in step (about once a second while playing); the song goes again every 10 s. */
     fun reportPosition(positionMs: Long, speed: Double) {
-        if (pageMode) sendPage(stateJson(true, positionMs, speed))
+        if (!pageMode) return
+        if (++reports % 10 == 0) lastPageMeta?.let { sendPage(songJson(it, at = null)) }
+        sendPage(stateJson(true, positionMs, speed))
     }
 
     private fun sendPage(json: JSONObject) {

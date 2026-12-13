@@ -187,6 +187,7 @@ class SidAudioPlayer(
                 val casting = st.phase == CastState.Phase.CASTING
                 if (casting != wasCasting) {
                     wasCasting = casting
+                    castPaused = false // a new cast (or none): nothing on a TV is paused for us
                     mainHandler.post {
                         if (renderJob?.isActive == true) {
                             stopAudioLoop()
@@ -739,7 +740,7 @@ class SidAudioPlayer(
         castPaused = false
         when {
             // Unpause: the TV still has the stream and its buffer; keep feeding the same stream.
-            resuming && cast.hasListener -> cast.resume(mixer.currentPositionMs(), mixer.tempoMultiplier)
+            resuming && cast.hasListener -> cast.resume(mixer.currentPositionMs(), mixer.tempoMultiplier, meta)
             natural && cast.hasListener -> cast.songChanged(meta)
             else -> cast.load(meta)
         }
