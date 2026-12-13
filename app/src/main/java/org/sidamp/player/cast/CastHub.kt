@@ -90,6 +90,13 @@ class CastHub private constructor(context: Context) {
                         _state.value = _state.value.copy(phase = CastState.Phase.CASTING)
                     }
                 }
+                override fun onFallback(reason: String) {
+                    main.post {
+                        _state.value = _state.value.copy(
+                            error = "${device.name} couldn't open the SIDAmp TV page ($reason), so it's using Google's player."
+                        )
+                    }
+                }
                 override fun onVolume(level: Double) {
                     main.post { _state.value = _state.value.copy(volume = level) }
                 }

@@ -32,6 +32,8 @@ class CastSession(
     interface Listener {
         /** The receiver app is running and ready for [load]. */
         fun onReady(session: CastSession) {}
+        /** The SIDAmp TV page couldn't start, so Google's player is used ([reason] from the TV). */
+        fun onFallback(reason: String) {}
         /** The TV's own volume, 0..1, whenever it changes. */
         fun onVolume(level: Double) {}
         /** The connection ended: stopped by us, by the TV, or lost ([error] non-null). */
@@ -101,6 +103,7 @@ class CastSession(
             // or no network to load it): fall back to Google's built-in player.
             "LAUNCH_ERROR" -> if (appId != DEFAULT_RECEIVER && !readyNotified) {
                 Log.w(TAG, "SIDAmp TV page didn't launch (${json.optString("reason")}); using Google's player")
+                listener.onFallback(json.optString("reason").ifBlank { "unknown" })
                 appId = DEFAULT_RECEIVER
                 send(PLATFORM, CastMessage.NS_RECEIVER, request("LAUNCH").put("appId", appId))
             }
