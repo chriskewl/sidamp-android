@@ -51,6 +51,11 @@ class CastSession(
     @Volatile private var readyNotified = false
     @Volatile var volume: Double = -1.0
         private set
+    /** The receiver we run: SIDAmp's own TV page, or Google's player if the TV can't open ours. */
+    @Volatile private var appId: String = SIDAMP_RECEIVER
+
+    /** True when the TV runs SIDAmp's own page (short buffer, our screens). */
+    val isSidAmpPage: Boolean get() = appId == SIDAMP_RECEIVER
 
     val deviceName: String get() = device.name
 
@@ -72,7 +77,7 @@ class CastSession(
             out = s.outputStream
             send(PLATFORM, CastMessage.NS_CONNECTION, JSONObject().put("type", "CONNECT"))
             send(PLATFORM, CastMessage.NS_RECEIVER, request("GET_STATUS"))
-            send(PLATFORM, CastMessage.NS_RECEIVER, request("LAUNCH").put("appId", DEFAULT_RECEIVER))
+            send(PLATFORM, CastMessage.NS_RECEIVER, request("LAUNCH").put("appId", appId))
             writer.scheduleWithFixedDelay({
                 runCatching { send(PLATFORM, CastMessage.NS_HEARTBEAT, JSONObject().put("type", "PING")) }
             }, 5, 5, TimeUnit.SECONDS)
@@ -92,6 +97,13 @@ class CastSession(
         when (json.optString("type")) {
             "PING" -> send(msg.sourceId, CastMessage.NS_HEARTBEAT, JSONObject().put("type", "PONG"))
             "CLOSE" -> if (msg.sourceId == PLATFORM || msg.sourceId == transportId) finish(null)
+            // The SIDAmp page couldn't start here (a TV not yet allowed while the page is unpublished,
+            // or no network to load it): fall back to Google's built-in player.
+            "LAUNCH_ERROR" -> if (appId != DEFAULT_RECEIVER && !readyNotified) {
+                Log.w(TAG, "SIDAmp TV page didn't launch (${json.optString("reason")}); using Google's player")
+                appId = DEFAULT_RECEIVER
+                send(PLATFORM, CastMessage.NS_RECEIVER, request("LAUNCH").put("appId", appId))
+            }
             "RECEIVER_STATUS" -> {
                 val status = json.optJSONObject("status") ?: return
                 status.optJSONObject("volume")?.let { v ->
@@ -102,7 +114,7 @@ class CastSession(
                 }
                 val apps = status.optJSONArray("applications")
                 val app = apps?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
-                    ?.firstOrNull { it.optString("appId") == DEFAULT_RECEIVER }
+                    ?.firstOrNull { it.optString("appId") == appId }
                 if (app == null) {
                     // Someone else took the TV over (another app was cast to it), or our app quit.
                     if (readyNotified && transportId != null && apps != null) finish(null)
@@ -148,6 +160,12 @@ class CastSession(
         send(tid, CastMessage.NS_MEDIA, request("LOAD").put("media", media).put("autoplay", true).put("currentTime", 0))
     }
 
+    /** A message to SIDAmp's own TV page (see sidamp-cast/README.md on www.chriskewl.com). */
+    fun sendToPage(payload: JSONObject) {
+        val tid = transportId ?: return
+        send(tid, CastMessage.NS_SIDAMP, payload)
+    }
+
     fun pause() = mediaCommand("PAUSE")
     fun play() = mediaCommand("PLAY")
 
@@ -165,6 +183,7 @@ class CastSession(
 
     /** Stops the receiver on the TV and closes the connection. */
     fun stop() {
+        if (isSidAmpPage) runCatching { sendToPage(JSONObject().put("type", "stop")) }
         appSessionId?.let { sid ->
             runCatching { send(PLATFORM, CastMessage.NS_RECEIVER, request("STOP").put("sessionId", sid)) }
         }
@@ -207,5 +226,7 @@ class CastSession(
         private const val PLATFORM = "receiver-0"
         /** Google's Default Media Receiver: built into every Cast device, no registration needed. */
         const val DEFAULT_RECEIVER = "CC1AD845"
+        /** SIDAmp's own TV page, registered by Chris Kewl (www.chriskewl.com/sidamp-cast/). */
+        const val SIDAMP_RECEIVER = "891460AF"
     }
 }

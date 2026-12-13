@@ -32,6 +32,13 @@ class CastStreamServer(private val context: Context) {
         val queue = LinkedBlockingDeque<ByteArray>()
     }
 
+    /** SIDAmp's TV page keeps one stream for the whole cast: no replay of earlier frames on a reconnect. */
+    @Volatile var replayBacklog = true
+
+    /** AAC frames handed to the TV on the current stream (1024 samples each): the TV's stream clock. */
+    @Volatile var listenerFrames = 0L
+        private set
+
     fun start(): Boolean {
         if (server != null) return true
         return runCatching {
@@ -69,6 +76,7 @@ class CastStreamServer(private val context: Context) {
             backlog.addLast(frame)
             while (backlog.size > MAX_BACKLOG) backlog.removeFirst()
         }
+        if (listeners.isNotEmpty()) listenerFrames++
         for (l in listeners) {
             l.queue.offerLast(frame)
             while (l.queue.size > MAX_QUEUED) l.queue.pollFirst()
@@ -113,7 +121,11 @@ class CastStreamServer(private val context: Context) {
                     listeners.clear()
                     socket.soTimeout = 0
                     val l = Listener(socket)
-                    synchronized(backlog) { backlog.forEach { l.queue.offerLast(it) } }
+                    listenerFrames = 0
+                    if (replayBacklog) synchronized(backlog) {
+                        backlog.forEach { l.queue.offerLast(it) }
+                        listenerFrames = backlog.size.toLong()
+                    }
                     listeners.add(l)
                     pump(l, out)
                 }

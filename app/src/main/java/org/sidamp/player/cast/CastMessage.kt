@@ -39,6 +39,8 @@ data class CastMessage(
         const val NS_HEARTBEAT = "urn:x-cast:com.google.cast.tp.heartbeat"
         const val NS_RECEIVER = "urn:x-cast:com.google.cast.receiver"
         const val NS_MEDIA = "urn:x-cast:com.google.cast.media"
+        /** SIDAmp's own messages to its TV page (www.chriskewl.com/sidamp-cast). */
+        const val NS_SIDAMP = "urn:x-cast:org.sidamp.cast"
 
         /** Biggest message we accept from a Cast device (they are a few KB at most). */
         const val MAX_MESSAGE = 1 shl 20

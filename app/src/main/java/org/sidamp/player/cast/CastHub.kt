@@ -6,6 +6,7 @@ import android.os.Looper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONObject
 
 /** What the phone shows about casting. */
 data class CastState(
@@ -21,7 +22,17 @@ data class CastState(
 }
 
 /** The song details the TV shows (Google's player: cover, title, artist and a third line). */
-data class CastMeta(val title: String, val artist: String, val line: String, val art: ByteArray?)
+data class CastMeta(
+    val title: String,
+    val artist: String,
+    val line: String,
+    val art: ByteArray?,
+    /** For SIDAmp's TV page: the credit line ("SID by ..."), length, position and speed. */
+    val credit: String = "",
+    val lengthMs: Long = 0,
+    val positionMs: Long = 0,
+    val speed: Double = 1.0
+)
 
 /**
  * The one place casting lives: device discovery, the connection to the TV, the local stream
@@ -38,6 +49,8 @@ class CastHub private constructor(context: Context) {
     private var encoderRate = 0
     private var loadCount = 0
     private var lastMeta: CastMeta? = null
+    /** True when the TV runs SIDAmp's own page; false with Google's player (the fallback). */
+    @Volatile private var pageMode = false
 
     private val _state = MutableStateFlow(CastState())
     val state: StateFlow<CastState> = _state.asStateFlow()
@@ -62,6 +75,18 @@ class CastHub private constructor(context: Context) {
                 override fun onReady(session: CastSession) {
                     main.post {
                         if (this@CastHub.session !== session) return@post
+                        pageMode = session.isSidAmpPage
+                        server.replayBacklog = !pageMode
+                        if (pageMode) {
+                            // One stream for the whole cast: the page keeps it open and stays near its live edge.
+                            val url = server.streamUrl("live")
+                            if (url == null) {
+                                session.stop()
+                                end("This phone isn't on a Wi-Fi network")
+                                return@post
+                            }
+                            session.sendToPage(JSONObject().put("type", "stream").put("url", url))
+                        }
                         _state.value = _state.value.copy(phase = CastState.Phase.CASTING)
                     }
                 }
@@ -88,6 +113,7 @@ class CastHub private constructor(context: Context) {
 
     private fun end(error: String?) {
         main.removeCallbacks(pendingLoad)
+        pageMode = false
         session = null
         server.stop()
         stopEncoder()
@@ -105,6 +131,13 @@ class CastHub private constructor(context: Context) {
      * again from here, with this song's details.
      */
     fun load(meta: CastMeta) {
+        if (pageMode) {
+            // The page keeps its stream: drop what it has buffered and show the song now.
+            sendPage(JSONObject().put("type", "flush"))
+            sendPage(songJson(meta, at = null))
+            sendPage(stateJson(true, meta.positionMs, meta.speed))
+            return
+        }
         main.removeCallbacks(pendingLoad)
         server.dropListeners()
         server.markSongStart()
@@ -118,6 +151,13 @@ class CastHub private constructor(context: Context) {
      * replays this song from its first note.
      */
     fun songChanged(meta: CastMeta) {
+        if (pageMode) {
+            // The page switches the screen when its sound reaches this song's first note.
+            val at = server.listenerFrames * 1024.0 / (if (encoderRate > 0) encoderRate else 48000)
+            sendPage(songJson(meta, at))
+            sendPage(stateJson(true, meta.positionMs, meta.speed))
+            return
+        }
         server.markSongStart()
         lastMeta = meta
         main.removeCallbacks(pendingLoad)
@@ -140,10 +180,37 @@ class CastHub private constructor(context: Context) {
         }
     }
 
-    fun pause() { main.post { session?.pause() } }
+    fun pause(positionMs: Long = 0, speed: Double = 1.0) {
+        if (pageMode) sendPage(stateJson(false, positionMs, speed)) else main.post { session?.pause() }
+    }
 
     /** Unpause on the TV: it plays on from its own buffer, so it resumes at once, at the same spot. */
-    fun resume() { main.post { session?.play() } }
+    fun resume(positionMs: Long = 0, speed: Double = 1.0) {
+        if (pageMode) sendPage(stateJson(true, positionMs, speed)) else main.post { session?.play() }
+    }
+
+    /** Keeps the TV page's time bar in step (about once a second while playing). */
+    fun reportPosition(positionMs: Long, speed: Double) {
+        if (pageMode) sendPage(stateJson(true, positionMs, speed))
+    }
+
+    private fun sendPage(json: JSONObject) {
+        main.post { session?.sendToPage(json) }
+    }
+
+    private fun songJson(meta: CastMeta, at: Double?): JSONObject {
+        val tag = "a${++loadCount}"
+        server.setArt(meta.art)
+        val o = JSONObject().put("type", "song")
+            .put("title", meta.title).put("artist", meta.artist)
+            .put("credit", meta.credit).put("lengthMs", meta.lengthMs)
+        server.artUrl(tag)?.let { o.put("art", it) }
+        if (at != null) o.put("at", at)
+        return o
+    }
+
+    private fun stateJson(playing: Boolean, positionMs: Long, speed: Double) = JSONObject()
+        .put("type", "state").put("playing", playing).put("positionMs", positionMs).put("speed", speed)
 
     fun setVolume(level: Double) {
         main.post {

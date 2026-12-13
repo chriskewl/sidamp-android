@@ -479,7 +479,7 @@ class SidAudioPlayer(
             unregisterNoisyReceiver()
             stopAudioLoop()
             if (cast.isCasting) {
-                cast.pause()
+                cast.pause(mixer.currentPositionMs(), mixer.tempoMultiplier)
                 castPaused = true
             }
             saveResume() // paused: remember the exact spot
@@ -705,7 +705,11 @@ class SidAudioPlayer(
             title = md?.title?.toString() ?: "SIDAmp",
             artist = md?.artist?.toString().orEmpty(),
             line = md?.albumTitle?.toString().orEmpty(),
-            art = md?.artworkData
+            art = md?.artworkData,
+            credit = md?.albumTitle?.toString().orEmpty(),
+            lengthMs = mixer.listedDurationMs(),
+            positionMs = mixer.currentPositionMs(),
+            speed = mixer.tempoMultiplier
         )
     }
 
@@ -725,7 +729,7 @@ class SidAudioPlayer(
         castPaused = false
         when {
             // Unpause: the TV still has the stream and its buffer; keep feeding the same stream.
-            resuming && cast.hasListener -> cast.resume()
+            resuming && cast.hasListener -> cast.resume(mixer.currentPositionMs(), mixer.tempoMultiplier)
             natural && cast.hasListener -> cast.songChanged(meta)
             else -> cast.load(meta)
         }
@@ -757,6 +761,7 @@ class SidAudioPlayer(
                 repository.updateLiveTelemetry(mixer.activeLyricIndex, mixer.snapshotVoices())
             }
             if (uiCounter % 20 == 0) notifyUiState()
+            if (uiCounter % 50 == 0) cast.reportPosition(mixer.currentPositionMs(), mixer.tempoMultiplier)
             if (uiCounter % 250 == 0) mainHandler.post { saveResume() }
             if (frames < framesPerBlock || mixer.isSongFinished()) {
                 onTrackNaturallyCompleted()
