@@ -301,7 +301,13 @@ class CastHub private constructor(context: Context) {
         server.artUrl(tag)?.let { o.put("art", it) }
         if (meta.picture != null) server.imageUrl("pic", tag)?.let { o.put("picture", it) }
         if (meta.card != null) server.imageUrl("card", tag)?.let { o.put("card", it) }
-        if (meta.lyrics != null) o.put("lyrics", meta.lyrics)
+        // The lyric lines come from the phone over the local network, like the pictures (kept out of the
+        // Cast message: songs with long lyrics broke the connection to the TV).
+        meta.lyrics?.let { ly ->
+            val bytes = ly.toString().toByteArray(Charsets.UTF_8)
+            val key = "l" + Integer.toHexString(bytes.contentHashCode())
+            server.lyricsUrl(key, bytes)?.let { o.put("lyricsUrl", it) }
+        }
         if (at != null) o.put("at", at)
         return o
     }

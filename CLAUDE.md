@@ -163,7 +163,8 @@ Use American spelling everywhere, on-screen text included.
   images, C64-font text and the bolt are sized in whole *TV* pixels (`tvScale()`/`fitWhole()` in receiver.js), never
   page pixels; otherwise lines run through the lettering. Screen step 1 (Album, Picture, Title card, Screensaver)
   approved.
-- Step 2 (built 2026-12-13): lyrics on TV. The song message carries `lyrics` (`cast/LyricsJson.kt`); the cast
+- Step 2 (built 2026-12-13): lyrics on TV. The song message carries `lyricsUrl`: the page fetches the lines (`cast/LyricsJson.kt`) from
+  the phone like the pictures (inline in the Cast message, the demo songs broke the TV connection); the cast
   loop sends `lyric` {index, at} when the FLG count changes, stamped with the stream second (PCM frames sent / rate),
   and again every ~5 s; the page applies it when its played frames reach `at`. Screens Title card and lyrics,
   Big lyrics (TvScreen CARD_LYRICS/BIG_LYRICS); Picture shows the line before and the sung line in the picture's

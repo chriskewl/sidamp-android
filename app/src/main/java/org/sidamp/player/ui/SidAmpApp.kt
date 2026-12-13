@@ -457,7 +457,15 @@ private fun SidAmpAppContent(
         CastSheet(
             castHub, shownName(currentTrack?.title ?: "", config),
             tvScreen = config.tvScreen,
-            onTvScreen = { t -> scope.launch { repository.preferences.setTvScreen(t) } }
+            onTvScreen = { t -> scope.launch { repository.preferences.setTvScreen(t) } },
+            lyricsC64 = config.lyricFontMode == org.sidamp.player.settings.LyricFontMode.C64,
+            onLyricsC64 = { c64 ->
+                scope.launch {
+                    repository.preferences.setLyricFontMode(
+                        if (c64) org.sidamp.player.settings.LyricFontMode.C64 else org.sidamp.player.settings.LyricFontMode.MODERN
+                    )
+                }
+            }
         ) { castSheet = false }
     }
 

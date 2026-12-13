@@ -105,6 +105,8 @@ internal fun CastSheet(
     songTitle: String,
     tvScreen: org.sidamp.player.settings.TvScreen = org.sidamp.player.settings.TvScreen.ALBUM,
     onTvScreen: (org.sidamp.player.settings.TvScreen) -> Unit = {},
+    lyricsC64: Boolean = true,
+    onLyricsC64: (Boolean) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val state by hub.state.collectAsState()
@@ -129,6 +131,24 @@ internal fun CastSheet(
                 )
                 if (hub.onSidAmpPage) {
                     DeviceRow(Icons.Default.Tv, "TV screen", tvScreen.label, selected = false) { choosingScreen = true }
+                    // The lyrics' font, on the TV and the phone alike (the same setting as the Lyrics tab's).
+                    Row(
+                        Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Lyrics font", fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        listOf(false to "Modern", true to "C64").forEach { (c64, label) ->
+                            val on = c64 == lyricsC64
+                            OutlinedButton(
+                                onClick = { onLyricsC64(c64) },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (on) C64Yellow else Color.Transparent,
+                                    contentColor = if (on) Color.Black else Color.White
+                                ),
+                                modifier = Modifier.padding(start = 8.dp).height(38.dp)
+                            ) { Text(label, fontWeight = FontWeight.SemiBold) }
+                        }
+                    }
                 }
                 if (state.volume >= 0) {
                     var vol by remember(state.deviceName) { mutableFloatStateOf(state.volume.toFloat()) }

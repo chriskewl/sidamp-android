@@ -79,6 +79,17 @@ class CastStreamServer(private val context: Context) {
     /** The whole picture and the title card for the TV page's screens. */
     fun setImages(pic: ByteArray?, titleCard: ByteArray?) { picture = pic; card = titleCard }
 
+    /** Songs' lyric lines for the TV page, by key (the last few songs, so one still on the TV can fetch its own). */
+    private val lyrics = java.util.Collections.synchronizedMap(object : LinkedHashMap<String, ByteArray>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?) = size > 4
+    })
+
+    /** Keeps a song's lyric lines and gives the address the page fetches them from. */
+    fun lyricsUrl(key: String, json: ByteArray): String? {
+        lyrics[key] = json
+        return localAddress()?.let { "http://${it.hostAddress}:$port/lyrics/$key.json" }
+    }
+
     fun imageUrl(kind: String, tag: String): String? = localAddress()?.let { "http://${it.hostAddress}:$port/$kind/$tag.png" }
 
     /** One encoded AAC frame for everyone listening. A listener that falls far behind loses its oldest frames. */
@@ -182,6 +193,13 @@ class CastStreamServer(private val context: Context) {
                     }
                     listeners.add(l)
                     pump(l, out, listeners)
+                }
+                path.startsWith("/lyrics/") && lyrics[path.removePrefix("/lyrics/").substringBefore('.')] != null -> {
+                    val body = lyrics[path.removePrefix("/lyrics/").substringBefore('.')]!!
+                    out.write(headers("application/json; charset=utf-8", body.size).toByteArray(Charsets.ISO_8859_1))
+                    if (method != "HEAD") out.write(body)
+                    out.flush()
+                    socket.close()
                 }
                 (path.startsWith("/pic/") && picture != null) || (path.startsWith("/card/") && card != null) ||
                     (path.startsWith("/art/") && art != null) -> {
