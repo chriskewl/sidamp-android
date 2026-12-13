@@ -153,8 +153,12 @@ Use American spelling everywhere, on-screen text included.
 - Learned on Chris's Chromecast (2026-12-13): the page may fetch from the phone over http (art and fetch work);
   seeking in the live <audio> stream stalls the sound; feeding AAC through Media Source plays **silently**. So the
   page lets <audio> fetch the stream itself (starts ~10 s behind, closes to ~1.5 s by playing 3% faster) and only
-  pauses/plays locally. Next idea for low latency: raw PCM over fetch into Web Audio (the page's `?direct=1` test
-  flag is for the Media Source path).
+  pauses/plays locally (the fallback now; the page's `?direct=1` test flag is for the Media Source path).
+- **Working (2026-12-13, Chris: "PCM! 1 second behind!"):** the phone also serves the sound uncompressed
+  (`/pcm/live.raw`, 16-bit LE stereo at the player's rate, `CastStreamServer.broadcastPcm`; the AAC encoder rests
+  while only PCM is taken). The page fetches it and plays it through an AudioWorklet (`pcm-worklet.js`, ~0.4 s held,
+  drops the oldest sound past 1.2 s); song `at` = PCM frames sent / rate. Falls back to the AAC <audio> path if no
+  sound within 3 s. TV waiting screen: the C64 sprite bolt and "SIDAmp" in the C64 font.
 
 ## Playback speed
 - 20 steps of 10%, from 10% to 200% (step 10 = 100%; `TEMPO_STEPS`/`TEMPO_NORMAL` in SongRepository), asked for by
