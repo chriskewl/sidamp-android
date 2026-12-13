@@ -116,4 +116,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // the real org.json (Android's is a stub in unit tests)
+}
+
+tasks.withType<Test> {
+    testLogging { showStandardStreams = true }
 }
