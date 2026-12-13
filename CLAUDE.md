@@ -117,8 +117,8 @@ Use American spelling everywhere, on-screen text included.
   A test file only: never one of the built-in demos (Chris, 2026-12-09).
 - Built-in demos (`app/src/main/assets/demo/`, in this order at the top of the playlist): `SIDAmp Anthem.sax` and
   `Johnny B Goode.sax` (re-saved with LN in player calls; flagged NTSC).
-- `SIDAMPANTHEM.SAX` (Chris's anthem, fixed .STR; built-in demo 1): stereo + lyrics + Koala (DJ Wags, PI crop byte 1 =
-  left, where he sits); all six voices end together at tick 3840. Updated 2026-12-09: LN 3840, ME 3816; AN Mr. Meeseeks.
+- `SIDAMPANTHEM.SAX` (Chris's anthem, fixed .STR; built-in demo 1): stereo + lyrics + Koala (DJ Wags; PI crop byte 0 =
+  middle since 2026-12-13, was 1 = left); all six voices end together at tick 3840. Updated 2026-12-09: LN 3840, ME 3816; AN Mr. Meeseeks.
 - `JOHNNYBGOODE.SAX` (built-in demo 2), updated 2026-12-09: AN Jerry Roth (DrJ5), SY Chris Kewl, LN 9840, lyrics.
 - The nine .SAX test songs (CHERRYBOMB, DIEDINYOUR, FASTCAR, GYPSY, HAZYSHADEOF, HERECOMES, IGETWEAK,
   JOHNNYBGOODE, VAN HALEN) - mono and stereo, most with lyrics. `FASTCAR.SAX` no longer carries a picture
