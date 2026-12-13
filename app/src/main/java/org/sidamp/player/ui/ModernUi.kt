@@ -917,6 +917,7 @@ internal fun PlayerSheet(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onShuffle: () -> Unit,
+    shuffleOn: Boolean = false,
     onLyricFont: (LyricFontMode) -> Unit
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
@@ -968,10 +969,14 @@ internal fun PlayerSheet(
                             Text("PLAYING FROM", fontSize = 12.sp, color = ModernText3, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
                             Text("Library · All songs", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        ModernChipButton(Icons.Default.Shuffle, "Shuffle", onClick = onShuffle)
+                        ModernChipButton(Icons.Default.Shuffle, if (shuffleOn) "Shuffle on" else "Shuffle", highlight = shuffleOn, onClick = onShuffle)
                     }
                     val start = tracks.indexOfFirst { it.id == currentTrack?.id }.coerceAtLeast(0)
                     val listState = rememberLazyListState(initialFirstVisibleItemIndex = start)
+                    // Follow the playing song: when the next one starts (or shuffle reorders the queue), scroll to it.
+                    LaunchedEffect(currentTrack?.id, tracks.size, start) {
+                        if (start in tracks.indices) listState.animateScrollToItem(start)
+                    }
                     LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
                         itemsIndexed(tracks, key = { _, t -> t.id }) { _, t ->
                             TrackRow(repository, t, config, current = t.id == currentTrack?.id, onClick = { onPlayTrack(t) }) { Spacer(Modifier.width(8.dp)) }
@@ -988,7 +993,8 @@ internal fun PlayerSheet(
                             modifier = Modifier.width(170.dp)
                         )
                     }
-                    Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    // A little room between the Modern / C64 switch and the song's title card.
+                    Box(Modifier.weight(1f).padding(start = 8.dp, end = 8.dp, top = 14.dp)) {
                         LyricsList(details, liveLyricIndex, config.lyricFontMode, config.lyricColorMode, config.lyricStyle)
                     }
                     details?.saxSong?.tags?.get("SY")?.let {

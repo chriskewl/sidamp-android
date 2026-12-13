@@ -287,12 +287,13 @@ private fun SidAmpAppContent(
         }
     }
     // The queue is the whole library (it follows the library); start at the song that was tapped.
-    fun playTrack(track: PlayableTrack, shuffle: Boolean = false) {
+    // Shuffle stays as it is unless asked (Shuffle all turns it on): tapping a song used to switch it off.
+    fun playTrack(track: PlayableTrack, shuffle: Boolean? = null) {
         val c = controller ?: return
         val pkg = context.packageName
         val queue = tracks.map { it.toMediaItem(packageName = pkg, isFavorite = it.id in config.favorites) }
         val index = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
-        c.shuffleModeEnabled = shuffle
+        if (shuffle != null) c.shuffleModeEnabled = shuffle
         c.setMediaItems(queue, index, 0L)
         c.prepare()
         c.play()
@@ -471,6 +472,7 @@ private fun SidAmpAppContent(
             onPlayPause = onPlayPause,
             onNext = onNext,
             onShuffle = onToggleShuffle,
+            shuffleOn = shuffleOn,
             onLyricFont = { scope.launch { repository.preferences.setLyricFontMode(it) } }
         )
     }
