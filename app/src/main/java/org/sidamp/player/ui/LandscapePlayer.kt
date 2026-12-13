@@ -37,6 +37,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -133,7 +135,12 @@ internal fun LandscapePlayer(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onSeek: (Long) -> Unit = {},
-    titleCase: Boolean = true
+    titleCase: Boolean = true,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
+    tempoStep: Int = org.sidamp.player.media.TEMPO_NORMAL,
+    tempoPercent: Int = 100,
+    onTempoStep: (Int) -> Unit = {}
 ) {
     FullScreenWhileShown(keepAwake = isPlaying)
 
@@ -215,7 +222,12 @@ internal fun LandscapePlayer(
                 onNext = onNext,
                 onToggleShuffle = onToggleShuffle,
                 onCycleRepeat = onCycleRepeat,
-                onSeek = onSeek
+                onSeek = onSeek,
+                isFavorite = isFavorite,
+                onToggleFavorite = onToggleFavorite,
+                tempoStep = tempoStep,
+                tempoPercent = tempoPercent,
+                onTempoStep = onTempoStep
             )
         }
     }
@@ -259,7 +271,12 @@ private fun ControlOverlay(
     onNext: () -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
-    onSeek: (Long) -> Unit
+    onSeek: (Long) -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    tempoStep: Int,
+    tempoPercent: Int,
+    onTempoStep: (Int) -> Unit
 ) {
     val title = DisplayNames.show(details?.saxSong?.tags?.get("TI") ?: track?.title ?: "SIDAmp", titleCase)
     val artist = DisplayNames.show(details?.saxSong?.tags?.get("AR") ?: track?.artist ?: "", titleCase)
@@ -271,6 +288,16 @@ private fun ControlOverlay(
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (artist.isNotBlank()) Text(artist, fontSize = 15.sp, color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            // Speed and favorite, as on Now Playing (testers missed them here).
+            SpeedControlStrip(tempoStep, tempoPercent) { onAny(); onTempoStep(it) }
+            IconButton(onClick = { onAny(); onToggleFavorite() }, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    if (isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                    tint = if (!isFavorite) Color.White else if (LocalUiStyle.current.retro) C64LightRed else HeartRed,
+                    modifier = Modifier.size(26.dp)
+                )
             }
             IconButton(onClick = onHide, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Hide controls", tint = Color.White, modifier = Modifier.size(28.dp))

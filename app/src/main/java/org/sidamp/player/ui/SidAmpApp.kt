@@ -323,7 +323,12 @@ private fun SidAmpAppContent(
             onToggleShuffle = onToggleShuffle,
             onCycleRepeat = onCycleRepeat,
             onSeek = { ms -> controller?.seekTo(ms) },
-            titleCase = config.songNameStyle == SongNameStyle.TITLE_CASE
+            titleCase = config.songNameStyle == SongNameStyle.TITLE_CASE,
+            isFavorite = currentTrack?.id?.let { it in config.favorites } == true,
+            onToggleFavorite = { currentTrack?.id?.let { toggleFavorite(it) } },
+            tempoStep = tempoStep,
+            tempoPercent = Math.round(repository.tempoMultiplierForStep(tempoStep) * 100.0).toInt(),
+            onTempoStep = { repository.setTempoStep(it) }
         )
         return
     }
