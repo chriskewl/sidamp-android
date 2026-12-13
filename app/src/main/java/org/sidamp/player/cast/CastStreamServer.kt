@@ -52,6 +52,8 @@ class CastStreamServer(private val context: Context) {
 
     fun stop() {
         markSongStart()
+        pcmListeners.forEach { l -> runCatching { l.socket.close() } }
+        pcmListeners.clear()
         runCatching { server?.close() }
         server = null
         listeners.forEach { l -> runCatching { l.socket.close() } }
@@ -65,6 +67,7 @@ class CastStreamServer(private val context: Context) {
         return lp.linkAddresses.map { it.address }.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
     }
 
+    fun pcmUrl(tag: String): String? = localAddress()?.let { "http://${it.hostAddress}:$port/pcm/$tag.raw" }
     fun streamUrl(tag: String): String? = localAddress()?.let { "http://${it.hostAddress}:$port/stream/$tag.aac" }
     fun artUrl(tag: String): String? = if (art == null) null else localAddress()?.let { "http://${it.hostAddress}:$port/art/$tag.png" }
 
@@ -83,7 +86,28 @@ class CastStreamServer(private val context: Context) {
         }
     }
 
-    val hasListener: Boolean get() = listeners.isNotEmpty()
+    val hasListener: Boolean get() = listeners.isNotEmpty() || pcmListeners.isNotEmpty()
+
+    // ---- Uncompressed sound (for SIDAmp's TV page, which plays it through Web Audio) ----
+    private val pcmListeners = CopyOnWriteArrayList<Listener>()
+
+    /** True while the TV page takes the uncompressed stream (then the AAC encoder can rest). */
+    val hasPcmListener: Boolean get() = pcmListeners.isNotEmpty()
+    val hasAacListener: Boolean get() = listeners.isNotEmpty()
+
+    /** Stereo sample frames handed to the TV on the uncompressed stream: the TV's stream clock. */
+    @Volatile var pcmFramesSent = 0L
+        private set
+
+    /** One block of 16-bit little-endian stereo sound for the TV page. */
+    fun broadcastPcm(bytes: ByteArray, frames: Int) {
+        if (pcmListeners.isEmpty()) return
+        pcmFramesSent += frames
+        for (l in pcmListeners) {
+            l.queue.offerLast(bytes)
+            while (l.queue.size > MAX_PCM_QUEUED) l.queue.pollFirst()
+        }
+    }
 
     /** A new song starts here: frames before it are no longer replayed to a new connection. */
     fun markSongStart() = synchronized(backlog) { backlog.clear() }
@@ -92,6 +116,8 @@ class CastStreamServer(private val context: Context) {
     fun dropListeners() {
         listeners.forEach { l -> runCatching { l.socket.close() } }
         listeners.clear()
+        pcmListeners.forEach { l -> runCatching { l.socket.close() } }
+        pcmListeners.clear()
     }
 
     private fun acceptLoop(s: ServerSocket) {
@@ -113,6 +139,25 @@ class CastStreamServer(private val context: Context) {
             val path = parts.getOrNull(1).orEmpty()
             val out = socket.getOutputStream()
             when {
+                method == "OPTIONS" -> {
+                    out.write(("HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\n" +
+                        "Access-Control-Allow-Methods: GET\r\nAccess-Control-Allow-Headers: *\r\nConnection: close\r\n\r\n")
+                        .toByteArray(Charsets.ISO_8859_1))
+                    out.flush()
+                    socket.close()
+                }
+                path.startsWith("/pcm/") -> {
+                    out.write(headers("application/octet-stream", null).toByteArray(Charsets.ISO_8859_1))
+                    out.flush()
+                    if (method == "HEAD") return socket.close()
+                    pcmListeners.forEach { old -> runCatching { old.socket.close() } }
+                    pcmListeners.clear()
+                    socket.soTimeout = 0
+                    val l = Listener(socket)
+                    pcmFramesSent = 0
+                    pcmListeners.add(l)
+                    pump(l, out, pcmListeners)
+                }
                 path.startsWith("/stream/") -> {
                     out.write(headers("audio/aac", null).toByteArray(Charsets.ISO_8859_1))
                     out.flush()
@@ -128,7 +173,7 @@ class CastStreamServer(private val context: Context) {
                         listenerFrames = backlog.size.toLong()
                     }
                     listeners.add(l)
-                    pump(l, out)
+                    pump(l, out, listeners)
                 }
                 path.startsWith("/art/") && art != null -> {
                     val png = art!!
@@ -148,7 +193,7 @@ class CastStreamServer(private val context: Context) {
         }
     }
 
-    private fun pump(l: Listener, out: OutputStream) {
+    private fun pump(l: Listener, out: OutputStream, from: CopyOnWriteArrayList<Listener>) {
         try {
             while (!l.socket.isClosed) {
                 val frame = l.queue.pollFirst(1, TimeUnit.SECONDS) ?: continue
@@ -157,7 +202,7 @@ class CastStreamServer(private val context: Context) {
             }
         } catch (_: Exception) {
         } finally {
-            listeners.remove(l)
+            from.remove(l)
             runCatching { l.socket.close() }
         }
     }
@@ -175,6 +220,8 @@ class CastStreamServer(private val context: Context) {
         private const val TAG = "SIDAmpCast"
         /** About 10 seconds of AAC frames at 48 kHz (1024 samples each). */
         private const val MAX_QUEUED = 470
+        /** About 4 seconds of 20 ms uncompressed blocks. */
+        private const val MAX_PCM_QUEUED = 200
         /** About 20 seconds. */
         private const val MAX_BACKLOG = 940
     }

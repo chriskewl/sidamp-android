@@ -59,6 +59,8 @@ class CastHub private constructor(context: Context) {
     private var session: CastSession? = null
     private var encoder: AacStreamEncoder? = null
     private var encoderRate = 0
+    /** The player's sample rate (48 kHz on most phones), sent to the TV page for its Web Audio player. */
+    @Volatile var pcmRate = 48000
     private var loadCount = 0
     private var lastMeta: CastMeta? = null
     /** True when the TV runs SIDAmp's own page; false with Google's player (the fallback). */
@@ -98,7 +100,12 @@ class CastHub private constructor(context: Context) {
                                 end("This phone isn't on a Wi-Fi network")
                                 return@post
                             }
-                            session.sendToPage(JSONObject().put("type", "stream").put("url", url))
+                            // The page tries the uncompressed stream first (Web Audio, about half a second
+                            // behind) and falls back to the AAC one in its audio player.
+                            val msg = JSONObject().put("type", "stream").put("url", url)
+                            server.pcmUrl("live")?.let { msg.put("pcm", it) }
+                            msg.put("rate", if (encoderRate > 0) encoderRate else pcmRate)
+                            session.sendToPage(msg)
                         }
                         _state.value = _state.value.copy(phase = CastState.Phase.CASTING)
                     }
@@ -174,7 +181,8 @@ class CastHub private constructor(context: Context) {
     fun songChanged(meta: CastMeta) {
         if (pageMode) {
             // The page switches the screen when its sound reaches this song's first note.
-            val at = server.listenerFrames * 1024.0 / (if (encoderRate > 0) encoderRate else 48000)
+            val at = if (server.hasPcmListener) server.pcmFramesSent.toDouble() / pcmRate
+                else server.listenerFrames * 1024.0 / (if (encoderRate > 0) encoderRate else 48000)
             sendPage(songJson(meta, at))
             sendPage(stateJson(true, meta.positionMs, meta.speed))
             return
@@ -244,6 +252,19 @@ class CastHub private constructor(context: Context) {
     @Synchronized
     fun writePcm(pcm: ShortArray, frames: Int, sampleRate: Int) {
         if (!isCasting) return
+        pcmRate = sampleRate
+        if (server.hasPcmListener) {
+            val bytes = ByteArray(frames * 4)
+            var o = 0
+            for (i in 0 until frames * 2) {
+                val v = pcm[i].toInt()
+                bytes[o++] = v.toByte()
+                bytes[o++] = (v shr 8).toByte()
+            }
+            server.broadcastPcm(bytes, frames)
+            // Nobody takes the compressed stream: let the encoder rest.
+            if (!server.hasAacListener) return
+        }
         if (encoder == null || encoderRate != sampleRate) {
             encoder?.stop()
             encoderRate = sampleRate

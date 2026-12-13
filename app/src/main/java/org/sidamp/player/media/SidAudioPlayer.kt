@@ -179,6 +179,7 @@ class SidAudioPlayer(
     }
 
     init {
+        cast.pcmRate = sampleRate
         scope.launch {
             // Casting started or stopped: move the sound between the phone and the TV.
             var wasCasting = cast.isCasting
