@@ -376,7 +376,8 @@ internal fun ModernLibraryScreen(
     onOpenSettings: () -> Unit,
     onOpenPlayer: () -> Unit,
     onPlayPause: () -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    onPrev: () -> Unit = {}
 ) {
     var filter by rememberSaveable { mutableStateOf(LibraryFilter.ALL) }
     var album by rememberSaveable { mutableStateOf<String?>(null) }
@@ -548,7 +549,7 @@ internal fun ModernLibraryScreen(
             }
         }
         if (currentTrack != null) {
-            MiniPlayer(repository, currentTrack, config, isPlaying, positionMs, durationMs, onOpenPlayer, onPlayPause, onNext)
+            MiniPlayer(repository, currentTrack, config, isPlaying, positionMs, durationMs, onOpenPlayer, onPlayPause, onNext, onPrev)
         }
     }
 }
@@ -593,7 +594,8 @@ private fun MiniPlayer(
     durationMs: Long,
     onOpen: () -> Unit,
     onPlayPause: () -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    onPrev: () -> Unit
 ) {
     Column(
         Modifier
@@ -614,6 +616,7 @@ private fun MiniPlayer(
                 Text(shownName(track.title, config), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(shownName(track.artist, config), fontSize = 12.sp, color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            RoundIconButton(Icons.Default.SkipPrevious, "Previous", onClick = onPrev)
             RoundIconButton(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Pause" else "Play", onClick = onPlayPause)
             RoundIconButton(Icons.Default.SkipNext, "Next", onClick = onNext)
         }
@@ -916,6 +919,7 @@ internal fun PlayerSheet(
     onPlayTrack: (PlayableTrack) -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
+    onPrev: () -> Unit = {},
     onShuffle: () -> Unit,
     shuffleOn: Boolean = false,
     onLyricFont: (LyricFontMode) -> Unit
@@ -942,6 +946,7 @@ internal fun PlayerSheet(
                             Text(shownName(currentTrack.title, config), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(shownName(currentTrack.artist, config), fontSize = 13.sp, color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                        RoundIconButton(Icons.Default.SkipPrevious, "Previous", onClick = onPrev)
                         RoundIconButton(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Pause" else "Play", onClick = onPlayPause)
                         RoundIconButton(Icons.Default.SkipNext, "Next", onClick = onNext)
                     }

@@ -401,7 +401,8 @@ private fun SidAmpAppContent(
                 onOpenSettings = { page = "settings" },
                 onOpenPlayer = { playerOpen = true },
                 onPlayPause = onPlayPause,
-                onNext = onNext
+                onNext = onNext,
+                onPrev = onPrev
             )
         }
 
@@ -476,6 +477,7 @@ private fun SidAmpAppContent(
             },
             onPlayPause = onPlayPause,
             onNext = onNext,
+            onPrev = onPrev,
             onShuffle = onToggleShuffle,
             shuffleOn = shuffleOn,
             onLyricFont = { scope.launch { repository.preferences.setLyricFontMode(it) } }
