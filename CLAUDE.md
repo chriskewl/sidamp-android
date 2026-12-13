@@ -145,6 +145,16 @@ Use American spelling everywhere, on-screen text included.
   renders ~1 s ahead of the clock into the stream. A jump (pick, seek, resume) re-LOADs and waits for the TV to
   open the stream; a song that follows on its own keeps the stream and re-LOADs ~3.5 s later (`TV_DELAY_MS`), the
   reconnect replaying the new song from its first frame (server backlog), so no song end is cut.
+- Step 2 started 2026-12-12: custom receiver **891460AF** (Chris's Cast console, unpublished: only his registered
+  Chromecast can load it; others fall back to Google's player with a message) at `https://www.chriskewl.com/sidamp-cast/`
+  (folder `sidamp-cast/` in the chriskewl.github.io repo; the site's CNAME is www.chriskewl.com). App and page talk
+  on `urn:x-cast:org.sidamp.cast` (messages in that folder's README.md): one live stream for the whole cast, songs
+  switched on the TV at their first note (`at`), state/positions about once a second. Casting holds a Wi-Fi lock.
+- Learned on Chris's Chromecast (2026-12-13): the page may fetch from the phone over http (art and fetch work);
+  seeking in the live <audio> stream stalls the sound; feeding AAC through Media Source plays **silently**. So the
+  page lets <audio> fetch the stream itself (starts ~10 s behind, closes to ~1.5 s by playing 3% faster) and only
+  pauses/plays locally. Next idea for low latency: raw PCM over fetch into Web Audio (the page's `?direct=1` test
+  flag is for the Media Source path).
 
 ## Playback speed
 - 20 steps of 10%, from 10% to 200% (step 10 = 100%; `TEMPO_STEPS`/`TEMPO_NORMAL` in SongRepository), asked for by
