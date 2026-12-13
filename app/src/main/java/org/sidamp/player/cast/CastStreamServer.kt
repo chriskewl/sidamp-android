@@ -73,6 +73,14 @@ class CastStreamServer(private val context: Context) {
 
     fun setArt(png: ByteArray?) { art = png }
 
+    @Volatile private var picture: ByteArray? = null
+    @Volatile private var card: ByteArray? = null
+
+    /** The whole picture and the title card for the TV page's screens. */
+    fun setImages(pic: ByteArray?, titleCard: ByteArray?) { picture = pic; card = titleCard }
+
+    fun imageUrl(kind: String, tag: String): String? = localAddress()?.let { "http://${it.hostAddress}:$port/$kind/$tag.png" }
+
     /** One encoded AAC frame for everyone listening. A listener that falls far behind loses its oldest frames. */
     fun broadcast(frame: ByteArray) {
         synchronized(backlog) {
@@ -175,8 +183,13 @@ class CastStreamServer(private val context: Context) {
                     listeners.add(l)
                     pump(l, out, listeners)
                 }
-                path.startsWith("/art/") && art != null -> {
-                    val png = art!!
+                (path.startsWith("/pic/") && picture != null) || (path.startsWith("/card/") && card != null) ||
+                    (path.startsWith("/art/") && art != null) -> {
+                    val png = when {
+                        path.startsWith("/pic/") -> picture!!
+                        path.startsWith("/card/") -> card!!
+                        else -> art!!
+                    }
                     out.write(headers("image/png", png.size).toByteArray(Charsets.ISO_8859_1))
                     if (method != "HEAD") out.write(png)
                     out.flush()

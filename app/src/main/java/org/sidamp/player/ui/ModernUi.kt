@@ -1042,7 +1042,9 @@ internal fun ModernSettingsScreen(
     onTheme: (AppTheme) -> Unit,
     onCarCover: (CarCover) -> Unit = {},
     onNoPicture: (NoPictureCover) -> Unit = {},
-    onCasting: (Boolean) -> Unit = {}
+    onCasting: (Boolean) -> Unit = {},
+    onTvScreen: (org.sidamp.player.settings.TvScreen) -> Unit = {},
+    onScreensaverDouble: (Boolean) -> Unit = {}
 ) {
     var picker by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(ModernBg).statusBarsPadding()) {
@@ -1116,6 +1118,12 @@ internal fun ModernSettingsScreen(
                 else "Shows the Cast button and looks for Chromecasts on your Wi-Fi. Off by default; nothing is sent until you pick a device. With this off, SIDAmp never uses the network.",
                 config.castingEnabled, onCasting
             )
+            if (config.castingEnabled) {
+                NavRow("TV screen", config.tvScreen.label) { picker = "tvscreen" }
+                if (config.tvScreen == org.sidamp.player.settings.TvScreen.SCREENSAVER) {
+                    SwitchRow("Double-size screensaver", "The title card at twice the size.", config.screensaverDouble, onScreensaverDouble)
+                }
+            }
 
             SectionLabel("Android Auto and lock screen")
             SegRow(
@@ -1175,6 +1183,11 @@ internal fun ModernSettingsScreen(
                         }
                     }
                     NavRow("Add a folder", "Pick another folder of songs", trailing = Icons.Default.Add) { picker = null; onAddFolder() }
+                } else if (picker == "tvscreen") {
+                    PickerTitle("TV screen", "What the TV shows while you cast. The title, artist and SID credit show on every screen except the screensaver (its title card carries its own).")
+                    org.sidamp.player.settings.TvScreen.entries.forEach { t ->
+                        RadioLine(t.label, t.detail, t == config.tvScreen) { onTvScreen(t); picker = null }
+                    }
                 } else if (picker == "gap") {
                     PickerTitle("Song endings", "What happens after the last note, before the next song.")
                     GapKillerMode.entries.forEach { m ->

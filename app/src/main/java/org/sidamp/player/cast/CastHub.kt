@@ -33,7 +33,10 @@ data class CastMeta(
     val credit: String = "",
     val lengthMs: Long = 0,
     val positionMs: Long = 0,
-    val speed: Double = 1.0
+    val speed: Double = 1.0,
+    /** The whole picture (as the C64 shows it) and the .MUS title card, for the TV page's screens. */
+    val picture: ByteArray? = null,
+    val card: ByteArray? = null
 )
 
 /**
@@ -65,6 +68,9 @@ class CastHub private constructor(context: Context) {
     private var lastMeta: CastMeta? = null
     /** True when the TV runs SIDAmp's own page; false with Google's player (the fallback). */
     @Volatile private var pageMode = false
+
+    /** True while casting to SIDAmp's own TV page (its screens can be chosen). */
+    val onSidAmpPage: Boolean get() = pageMode && isCasting
 
     private val _state = MutableStateFlow(CastState())
     val state: StateFlow<CastState> = _state.asStateFlow()
@@ -106,6 +112,7 @@ class CastHub private constructor(context: Context) {
                             server.pcmUrl("live")?.let { msg.put("pcm", it) }
                             msg.put("rate", if (encoderRate > 0) encoderRate else pcmRate)
                             session.sendToPage(msg)
+                            session.sendToPage(screenJson())
                         }
                         _state.value = _state.value.copy(phase = CastState.Phase.CASTING)
                     }
@@ -209,6 +216,20 @@ class CastHub private constructor(context: Context) {
         }
     }
 
+    @Volatile private var screen = "album"
+    @Volatile private var screenSize = 1
+
+    /** What the TV shows (Settings > Casting > TV screen, or the Cast sheet). */
+    fun setScreen(key: String, double: Boolean) {
+        val size = if (double) 2 else 1
+        if (key == screen && size == screenSize) return
+        screen = key
+        screenSize = size
+        if (pageMode) sendPage(screenJson())
+    }
+
+    private fun screenJson() = JSONObject().put("type", "screen").put("screen", screen).put("size", screenSize)
+
     fun pause(positionMs: Long = 0, speed: Double = 1.0) {
         if (pageMode) sendPage(stateJson(false, positionMs, speed)) else main.post { session?.pause() }
     }
@@ -230,10 +251,13 @@ class CastHub private constructor(context: Context) {
     private fun songJson(meta: CastMeta, at: Double?): JSONObject {
         val tag = "a${++loadCount}"
         server.setArt(meta.art)
+        server.setImages(meta.picture, meta.card)
         val o = JSONObject().put("type", "song")
             .put("title", meta.title).put("artist", meta.artist)
             .put("credit", meta.credit).put("lengthMs", meta.lengthMs)
         server.artUrl(tag)?.let { o.put("art", it) }
+        if (meta.picture != null) server.imageUrl("pic", tag)?.let { o.put("picture", it) }
+        if (meta.card != null) server.imageUrl("card", tag)?.let { o.put("card", it) }
         if (at != null) o.put("at", at)
         return o
     }

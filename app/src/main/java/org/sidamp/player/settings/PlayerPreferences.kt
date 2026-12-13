@@ -79,6 +79,14 @@ enum class LyricStyle(val label: String) {
 }
 
 /** The app's look: Modern (default) or Retro (C64 font, square corners, the C64 edition's PETSCII buttons). */
+/** What the TV shows while casting to the SIDAmp TV page (design canvas page "Casting"). */
+enum class TvScreen(val key: String, val label: String, val detail: String) {
+    ALBUM("album", "Album and title", "Cover, title, artist and the SID credit"),
+    PICTURE("picture", "Picture", "The whole picture, sharp; the cover for songs without one"),
+    TITLE_CARD("card", "Title card", "The .MUS title card, large"),
+    SCREENSAVER("screensaver", "Screensaver", "Only the title card, jumping to a new spot")
+}
+
 enum class AppTheme(val label: String) {
     MODERN("Modern"),
     RETRO("Retro")
@@ -112,6 +120,9 @@ data class SidAmpConfig(
     val monoMirrorSecondSid: Boolean = true,
     /** Casting to TVs and speakers: off by default (no Cast button and no network use while off). */
     val castingEnabled: Boolean = false,
+    val tvScreen: TvScreen = TvScreen.ALBUM,
+    /** The screensaver's title card at twice the size. */
+    val screensaverDouble: Boolean = false,
     val gapKillerMode: GapKillerMode = GapKillerMode.NATURAL_1S,
     val lyricFontMode: LyricFontMode = LyricFontMode.C64,
     val lyricColorMode: LyricColorMode = LyricColorMode.MONOCHROME_WHITE,
@@ -132,6 +143,8 @@ class PlayerPreferences(private val context: Context) {
         private val KEY_MASTER_VOLUME = intPreferencesKey("master_volume")
         private val KEY_MONO_MIRROR = booleanPreferencesKey("mono_mirror")
         private val KEY_CASTING = booleanPreferencesKey("casting_enabled")
+        private val KEY_TV_SCREEN = stringPreferencesKey("tv_screen")
+        private val KEY_SAVER_DOUBLE = booleanPreferencesKey("screensaver_double")
         private val KEY_GAP_MODE = stringPreferencesKey("gap_killer_mode")
         private val KEY_LEGACY_GAPLESS = booleanPreferencesKey("gapless")
         private val KEY_LYRIC_FONT = stringPreferencesKey("lyric_font_mode")
@@ -213,6 +226,8 @@ class PlayerPreferences(private val context: Context) {
             masterVolume = (prefs[KEY_MASTER_VOLUME] ?: 75).coerceIn(0, 100),
             monoMirrorSecondSid = prefs[KEY_MONO_MIRROR] ?: true,
             castingEnabled = prefs[KEY_CASTING] ?: false,
+            tvScreen = TvScreen.entries.firstOrNull { it.key == prefs[KEY_TV_SCREEN] } ?: TvScreen.ALBUM,
+            screensaverDouble = prefs[KEY_SAVER_DOUBLE] ?: false,
             gapKillerMode = runCatching {
                 prefs[KEY_GAP_MODE]?.let { GapKillerMode.valueOf(it) } ?: defaultGap
             }.getOrDefault(GapKillerMode.NATURAL_1S),
@@ -256,6 +271,14 @@ class PlayerPreferences(private val context: Context) {
 
     suspend fun setStereoSeparation(sep: Float) {
         context.sidAmpDataStore.edit { it[KEY_STEREO_SEP] = sep.coerceIn(0f, 1f) }
+    }
+
+    suspend fun setTvScreen(screen: TvScreen) {
+        context.sidAmpDataStore.edit { it[KEY_TV_SCREEN] = screen.key }
+    }
+
+    suspend fun setScreensaverDouble(double: Boolean) {
+        context.sidAmpDataStore.edit { it[KEY_SAVER_DOUBLE] = double }
     }
 
     suspend fun setCastingEnabled(enabled: Boolean) {

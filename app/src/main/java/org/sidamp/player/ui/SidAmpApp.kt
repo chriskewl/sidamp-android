@@ -371,6 +371,8 @@ private fun SidAmpAppContent(
                 onStereo = { scope.launch { repository.preferences.setStereoSeparation(it) } },
                 onVolume = { scope.launch { repository.preferences.setMasterVolume(it) } },
                 onMonoMirror = { scope.launch { repository.preferences.setMonoMirror(it) } },
+                onTvScreen = { t -> scope.launch { repository.preferences.setTvScreen(t) } },
+                onScreensaverDouble = { d -> scope.launch { repository.preferences.setScreensaverDouble(d) } },
                 onCasting = { on ->
                     scope.launch { repository.preferences.setCastingEnabled(on) }
                     if (!on) org.sidamp.player.cast.CastHub.get(appContext).disconnect()
@@ -452,7 +454,11 @@ private fun SidAmpAppContent(
     }
 
     if (castSheet) {
-        CastSheet(castHub, shownName(currentTrack?.title ?: "", config)) { castSheet = false }
+        CastSheet(
+            castHub, shownName(currentTrack?.title ?: "", config),
+            tvScreen = config.tvScreen,
+            onTvScreen = { t -> scope.launch { repository.preferences.setTvScreen(t) } }
+        ) { castSheet = false }
     }
 
     sheetTab?.let { tab ->

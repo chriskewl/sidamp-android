@@ -839,6 +839,25 @@ class SongRepository(val appContext: Context) {
         ).also { _activeDetails.value = it }
     }
 
+    private var tvImagesFor: String? = null
+    private var tvImagesCache: Pair<ByteArray?, ByteArray?> = null to null
+
+    /**
+     * For the SIDAmp TV page: the whole picture as the C64 shows it (320 x 200, or 384 x 256 for a C64U picture)
+     * and the .MUS title card, as PNGs (null when the song has none). The TV scales them with sharp pixels.
+     */
+    @Synchronized
+    fun tvImages(details: ActiveSongDetails): Pair<ByteArray?, ByteArray?> {
+        if (tvImagesFor == details.trackId) return tvImagesCache
+        val pic = bestPicture(details.saxSong)?.let { C64ArtRenderer.decodeRaw(it) }?.let { C64ArtRenderer.bitmapToPngBytes(it) }
+        val card = if (details.musCredits.isNotEmpty()) {
+            runCatching { C64ArtRenderer.bitmapToPngBytes(org.sidamp.player.ui.PetsciiCardRenderer.render(appContext, details.musCredits)) }.getOrNull()
+        } else null
+        tvImagesFor = details.trackId
+        tvImagesCache = pic to card
+        return tvImagesCache
+    }
+
     private fun generatedCover(sax: SaxSong, track: PlayableTrack, musCredits: List<WdsLyricLine>) =
         C64ArtRenderer.renderFallbackTitleCard(
             context = appContext,

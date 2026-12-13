@@ -198,6 +198,7 @@ class SidAudioPlayer(
         }
         scope.launch {
             repository.config.collect { cfg ->
+                cast.setScreen(cfg.tvScreen.key, cfg.screensaverDouble)
                 mixer.sidModel = cfg.sidModel
                 mixer.stereoSeparation = cfg.stereoSeparation
                 mixer.masterVolume = cfg.masterVolume
@@ -699,6 +700,12 @@ class SidAudioPlayer(
         }
     }
 
+    private fun tvImages(): Pair<ByteArray?, ByteArray?>? {
+        val id = playlistItems.getOrNull(currentIndex)?.mediaId ?: return null
+        val d = repository.activeDetails.value?.takeIf { it.trackId == id } ?: return null
+        return runCatching { repository.tvImages(d) }.getOrNull()
+    }
+
     /** The song's details for the TV, from the playing item (title, artist, credit line, cover). */
     private fun castMeta(): CastMeta {
         val md = playlistItems.getOrNull(currentIndex)?.mediaMetadata
@@ -710,7 +717,9 @@ class SidAudioPlayer(
             credit = md?.albumTitle?.toString().orEmpty(),
             lengthMs = mixer.listedDurationMs(),
             positionMs = mixer.currentPositionMs(),
-            speed = mixer.tempoMultiplier
+            speed = mixer.tempoMultiplier,
+            picture = tvImages()?.first,
+            card = tvImages()?.second
         )
     }
 

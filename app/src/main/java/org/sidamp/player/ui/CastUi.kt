@@ -100,18 +100,36 @@ internal fun CastBar(state: CastState, onClick: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CastSheet(hub: CastHub, songTitle: String, onDismiss: () -> Unit) {
+internal fun CastSheet(
+    hub: CastHub,
+    songTitle: String,
+    tvScreen: org.sidamp.player.settings.TvScreen = org.sidamp.player.settings.TvScreen.ALBUM,
+    onTvScreen: (org.sidamp.player.settings.TvScreen) -> Unit = {},
+    onDismiss: () -> Unit
+) {
     val state by hub.state.collectAsState()
     val devices by hub.discovery.devices.collectAsState()
     var switching by remember { mutableStateOf(false) }
+    var choosingScreen by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF1E2030)) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 18.dp)) {
-            if (state.active && !switching) {
+            if (state.active && choosingScreen) {
+                Text("TV screen", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
+                org.sidamp.player.settings.TvScreen.entries.forEach { t ->
+                    DeviceRow(Icons.Default.Tv, t.label, t.detail, selected = t == tvScreen) {
+                        onTvScreen(t)
+                        choosingScreen = false
+                    }
+                }
+            } else if (state.active && !switching) {
                 Text(state.deviceName.orEmpty(), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
                 Text(
                     if (state.phase == CastState.Phase.CASTING) "Playing $songTitle" else "Connecting…",
                     fontSize = 13.sp, color = ModernText2, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 14.dp)
                 )
+                if (hub.onSidAmpPage) {
+                    DeviceRow(Icons.Default.Tv, "TV screen", tvScreen.label, selected = false) { choosingScreen = true }
+                }
                 if (state.volume >= 0) {
                     var vol by remember(state.deviceName) { mutableFloatStateOf(state.volume.toFloat()) }
                     Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
