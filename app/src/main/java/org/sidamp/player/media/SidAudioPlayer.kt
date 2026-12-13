@@ -16,6 +16,7 @@ import android.os.Process
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
@@ -206,6 +207,7 @@ class SidAudioPlayer(
         scope.launch {
             repository.tempoStep.collect { step ->
                 mixer.tempoMultiplier = repository.tempoMultiplierForStep(step)
+                mainHandler.post { notifyUiState() }
             }
         }
         scope.launch {
@@ -392,6 +394,9 @@ class SidAudioPlayer(
                 if (itemDataList.isEmpty()) C.INDEX_UNSET else currentIndex.coerceIn(0, itemDataList.lastIndex)
             )
             .setContentPositionMs { minOf(mixer.currentPositionMs(), mixer.listedDurationMs()) }
+            // The speed setting: the time bar (phone, lock screen, car) moves between updates at this
+            // rate. Left at 1x, it ran ahead at slow speeds and jumped back at every update.
+            .setPlaybackParameters(PlaybackParameters(mixer.tempoMultiplier.toFloat()))
             .setShuffleModeEnabled(shuffleFlag)
             .setRepeatMode(repeatModeFlag)
             .build()
