@@ -146,3 +146,7 @@ Use American spelling everywhere, on-screen text included.
   open the stream; a song that follows on its own keeps the stream and re-LOADs ~3.5 s later (`TV_DELAY_MS`), the
   reconnect replaying the new song from its first frame (server backlog), so no song end is cut.
 
+## Playback speed
+- 20 steps of 10%, from 10% to 200% (step 10 = 100%; `TEMPO_STEPS`/`TEMPO_NORMAL` in SongRepository), asked for by
+  testers on 2026-12-12. This differs from the C64 edition's 9 uneven steps (50/62/75/87/100/112/125/150/200%).
+

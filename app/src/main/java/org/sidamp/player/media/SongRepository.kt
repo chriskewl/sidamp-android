@@ -146,6 +146,10 @@ object SidLibraryHub {
     }
 }
 
+/** Playback speed steps: 10% each, from 10% to 200%. */
+const val TEMPO_STEPS = 20
+const val TEMPO_NORMAL = 10
+
 class SongRepository(val appContext: Context) {
     val preferences = PlayerPreferences(appContext)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -195,7 +199,8 @@ class SongRepository(val appContext: Context) {
     /** Single files added with "Add a file" (not in a music folder). */
     val savedFiles: StateFlow<Set<String>> = _savedFiles.asStateFlow()
 
-    private val _tempoStep = MutableStateFlow(5) // 1..9, 5 = 100% normal speed (matches C64 SIDAmp)
+    // 1..20 in 10% steps, 10 = 100% normal speed (asked for by testers, 2026-12-12; the C64 edition still uses 9 uneven steps)
+    private val _tempoStep = MutableStateFlow(TEMPO_NORMAL)
     val tempoStep: StateFlow<Int> = _tempoStep.asStateFlow()
 
     init {
@@ -347,22 +352,12 @@ class SongRepository(val appContext: Context) {
     }
 
     fun setTempoStep(step: Int) {
-        _tempoStep.value = step.coerceIn(1, 9)
+        _tempoStep.value = step.coerceIn(1, TEMPO_STEPS)
     }
 
     // Matches exact C64 SIDAmp main_9vars.s `ptt: .byte 50,62,75,87,100,112,125,150,200`!
-    fun tempoMultiplierForStep(step: Int): Double = when (step) {
-        1 -> 0.50
-        2 -> 0.62
-        3 -> 0.75
-        4 -> 0.87
-        5 -> 1.00
-        6 -> 1.12
-        7 -> 1.25
-        8 -> 1.50
-        9 -> 2.00
-        else -> 1.00
-    }
+    /** Speed in 10% steps: step 1 = 10% ... step 10 = 100% (normal) ... step 20 = 200%. */
+    fun tempoMultiplierForStep(step: Int): Double = step.coerceIn(1, TEMPO_STEPS) / 10.0
 
     /**
      * Built-in songs, in playlist order. They always sit at the top of the list. Test (debug) builds

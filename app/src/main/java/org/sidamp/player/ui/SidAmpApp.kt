@@ -415,7 +415,7 @@ private fun SidAmpAppContent(
                 positionMs = positionMs,
                 durationMs = durationMs,
                 tempoStep = tempoStep,
-                tempoPercent = (repository.tempoMultiplierForStep(tempoStep) * 100.0).toInt(),
+                tempoPercent = Math.round(repository.tempoMultiplierForStep(tempoStep) * 100.0).toInt(),
                 liveVoices = liveVoices,
                 artView = artView,
                 onArtView = { artView = it },
@@ -580,7 +580,7 @@ private fun renderC64PetsciiRow(line: WdsLyricLine) = buildAnnotatedString {
 }
 
 /**
- * Compact tempo control: - SPEED 100% +. Steps follow the C64 SIDAmp table (1..9, 5 = 100%).
+ * Compact tempo control: - SPEED 100% +. 10% steps from 10% to 200% (step 10 = 100%).
  * Tapping the label returns to normal speed.
  */
 @Composable
@@ -600,13 +600,13 @@ internal fun SpeedControlStrip(tempoStep: Int, tempoPercent: Int, onTempoStep: (
             "SPEED $tempoPercent%",
             fontFamily = C64MonoFontFamily,
             fontSize = 13.sp,
-            color = if (tempoStep == 5) Color.White else C64Yellow,
+            color = if (tempoStep == org.sidamp.player.media.TEMPO_NORMAL) Color.White else C64Yellow,
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
-                .clickable(enabled = tempoStep != 5) { onTempoStep(5) }
+                .clickable(enabled = tempoStep != org.sidamp.player.media.TEMPO_NORMAL) { onTempoStep(org.sidamp.player.media.TEMPO_NORMAL) }
                 .padding(horizontal = 10.dp, vertical = 6.dp)
         )
-        IconButton(onClick = { onTempoStep(tempoStep + 1) }, enabled = tempoStep < 9) {
+        IconButton(onClick = { onTempoStep(tempoStep + 1) }, enabled = tempoStep < org.sidamp.player.media.TEMPO_STEPS) {
             Icon(Icons.Default.Add, contentDescription = "Faster")
         }
     }

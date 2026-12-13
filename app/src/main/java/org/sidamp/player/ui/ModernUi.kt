@@ -815,7 +815,7 @@ internal fun ModernNowPlaying(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp)
         ) {
-            ModernChipButton(Icons.Default.Speed, "Speed $tempoPercent%", highlight = tempoStep != 5) { showSpeed = !showSpeed }
+            ModernChipButton(Icons.Default.Speed, "Speed $tempoPercent%", highlight = tempoStep != org.sidamp.player.media.TEMPO_NORMAL) { showSpeed = !showSpeed }
             ModernChipButton(Icons.Default.Equalizer, if (parts >= 2) "Stereo · $parts SIDs" else "Mono · 1 SID", onClick = null)
             ModernChipButton(null, "SID " + if (config.sidModel == SidModel.MOS_6581) "6581" else "8580", onClick = onToggleSidModel)
         }

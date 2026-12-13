@@ -80,7 +80,7 @@ class MultiSidMixer(
     @Volatile var masterVolume: Int = 75
     @Volatile var monoMirror: Boolean = true
     @Volatile var gapKillerMode: GapKillerMode = GapKillerMode.NATURAL_1S
-    @Volatile var tempoMultiplier: Double = 1.0 // 0.5x .. 2.0x
+    @Volatile var tempoMultiplier: Double = 1.0 // 0.1x .. 2.0x
     @Volatile var duckGain: Float = 1.0f        // 1.0f normal, 0.25f when ducking for navigation
 
     val activeSidCount: Int
@@ -171,7 +171,7 @@ class MultiSidMixer(
     }
 
     private fun samplesPerFrame(): Double {
-        val tickSec = currentTickDurationSecAt1x() / tempoMultiplier.coerceIn(0.25, 4.0)
+        val tickSec = currentTickDurationSecAt1x() / tempoMultiplier.coerceIn(0.1, 4.0)
         return (sampleRate.toDouble() * tickSec).coerceAtLeast(32.0)
     }
 
