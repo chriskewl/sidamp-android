@@ -159,6 +159,11 @@ Use American spelling everywhere, on-screen text included.
   while only PCM is taken). The page fetches it and plays it through an AudioWorklet (`pcm-worklet.js`, ~0.4 s held,
   drops the oldest sound past 1.2 s); song `at` = PCM frames sent / rate. Falls back to the AAC <audio> path if no
   sound within 3 s. TV waiting screen: the C64 sprite bolt and "SIDAmp" in the C64 font.
+- TV page sizing (2026-12-13): Chris's Chromecast lays the page out at 1021x574 (devicePixelRatio 1.33), so C64
+  images, C64-font text and the bolt are sized in whole *TV* pixels (`tvScale()`/`fitWhole()` in receiver.js), never
+  page pixels; otherwise lines run through the lettering. Screen step 1 (Album, Picture, Title card, Screensaver)
+  approved. Known issue for later: the TV volume slider doesn't change the sound (do volume with a gain in the page).
+  Idea for step 2: on Picture, show lyrics in the bottom lines like Sidplayer's picture players did.
 
 ## Playback speed
 - 20 steps of 10%, from 10% to 200% (step 10 = 100%; `TEMPO_STEPS`/`TEMPO_NORMAL` in SongRepository), asked for by
