@@ -162,8 +162,13 @@ Use American spelling everywhere, on-screen text included.
 - TV page sizing (2026-12-13): Chris's Chromecast lays the page out at 1021x574 (devicePixelRatio 1.33), so C64
   images, C64-font text and the bolt are sized in whole *TV* pixels (`tvScale()`/`fitWhole()` in receiver.js), never
   page pixels; otherwise lines run through the lettering. Screen step 1 (Album, Picture, Title card, Screensaver)
-  approved. Known issue for later: the TV volume slider doesn't change the sound (do volume with a gain in the page).
-  Idea for step 2: on Picture, show lyrics in the bottom lines like Sidplayer's picture players did.
+  approved.
+- Step 2 (built 2026-12-13): lyrics on TV. The song message carries `lyrics` (`cast/LyricsJson.kt`); the cast
+  loop sends `lyric` {index, at} when the FLG count changes, stamped with the stream second (PCM frames sent / rate),
+  and again every ~5 s; the page applies it when its played frames reach `at`. Screens Title card and lyrics,
+  Big lyrics (TvScreen CARD_LYRICS/BIG_LYRICS); Picture shows the line before and the sung line in the picture's
+  bottom two text rows (C64 font, at the picture's scale). TV volume: the page's own gain (`volume` message)
+  while on the SIDAmp page.
 
 ## Playback speed
 - 20 steps of 10%, from 10% to 200% (step 10 = 100%; `TEMPO_STEPS`/`TEMPO_NORMAL` in SongRepository), asked for by

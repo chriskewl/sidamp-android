@@ -36,7 +36,9 @@ data class CastMeta(
     val speed: Double = 1.0,
     /** The whole picture (as the C64 shows it) and the .MUS title card, for the TV page's screens. */
     val picture: ByteArray? = null,
-    val card: ByteArray? = null
+    val card: ByteArray? = null,
+    /** The song's lyric lines (see [LyricsJson]), or null. */
+    val lyrics: org.json.JSONObject? = null
 )
 
 /**
@@ -113,8 +115,12 @@ class CastHub private constructor(context: Context) {
                             msg.put("rate", if (encoderRate > 0) encoderRate else pcmRate)
                             session.sendToPage(msg)
                             session.sendToPage(screenJson())
+                            session.sendToPage(JSONObject().put("type", "volume").put("level", pageVolume))
                         }
-                        _state.value = _state.value.copy(phase = CastState.Phase.CASTING)
+                        _state.value = _state.value.copy(
+                            phase = CastState.Phase.CASTING,
+                            volume = if (pageMode) pageVolume else _state.value.volume
+                        )
                     }
                 }
                 override fun onFallback(reason: String) {
@@ -125,7 +131,9 @@ class CastHub private constructor(context: Context) {
                     }
                 }
                 override fun onVolume(level: Double) {
-                    main.post { _state.value = _state.value.copy(volume = level) }
+                    // On the SIDAmp page the slider sets the page's own volume (a Chromecast on HDMI often
+                    // keeps its output fixed and ignores volume), so the device's level doesn't move it.
+                    main.post { if (!pageMode) _state.value = _state.value.copy(volume = level) }
                 }
                 override fun onClosed(error: String?) {
                     main.post { if (self != null && self === this@CastHub.session) end(error?.let { "Lost the connection to ${device.name}" }) }
@@ -190,9 +198,7 @@ class CastHub private constructor(context: Context) {
         lastPageMeta = meta
         if (pageMode) {
             // The page switches the screen when its sound reaches this song's first note.
-            val at = if (server.hasPcmListener) server.pcmFramesSent.toDouble() / pcmRate
-                else server.listenerFrames * 1024.0 / (if (encoderRate > 0) encoderRate else 48000)
-            sendPage(songJson(meta, at))
+            sendPage(songJson(meta, streamSeconds()))
             sendPage(stateJson(true, meta.positionMs, meta.speed))
             return
         }
@@ -231,6 +237,32 @@ class CastHub private constructor(context: Context) {
     }
 
     private fun screenJson() = JSONObject().put("type", "screen").put("screen", screen).put("size", screenSize)
+        .put("lyricFont", lyricFont).put("lyricColor", lyricColor).put("lyricStyle", lyricStyle)
+
+    @Volatile private var lyricFont = "c64"
+    @Volatile private var lyricColor = "white"
+    @Volatile private var lyricStyle = "highlight"
+
+    /** The phone's lyric settings, which the TV's lyrics follow. */
+    fun setLyricStyle(font: String, color: String, style: String) {
+        if (font == lyricFont && color == lyricColor && style == lyricStyle) return
+        lyricFont = font; lyricColor = color; lyricStyle = style
+        if (pageMode) sendPage(screenJson())
+    }
+
+    /** Seconds of sound sent to the TV so far: the clock the page plays by. */
+    private fun streamSeconds(): Double =
+        if (server.hasPcmListener) server.pcmFramesSent.toDouble() / pcmRate
+        else server.listenerFrames * 1024.0 / (if (encoderRate > 0) encoderRate else 48000)
+
+    /**
+     * The sung line changed (the song's FLG count, as the phone's lyrics use it). Called just before the
+     * block it changed in goes to the TV, so the page shows it when that sound plays.
+     */
+    fun lyric(index: Int) {
+        if (!pageMode || !isCasting) return
+        sendPage(JSONObject().put("type", "lyric").put("index", index).put("at", streamSeconds()))
+    }
 
     fun pause(positionMs: Long = 0, speed: Double = 1.0) {
         if (pageMode) sendPage(stateJson(false, positionMs, speed)) else main.post { session?.pause() }
@@ -269,6 +301,7 @@ class CastHub private constructor(context: Context) {
         server.artUrl(tag)?.let { o.put("art", it) }
         if (meta.picture != null) server.imageUrl("pic", tag)?.let { o.put("picture", it) }
         if (meta.card != null) server.imageUrl("card", tag)?.let { o.put("card", it) }
+        if (meta.lyrics != null) o.put("lyrics", meta.lyrics)
         if (at != null) o.put("at", at)
         return o
     }
@@ -276,10 +309,17 @@ class CastHub private constructor(context: Context) {
     private fun stateJson(playing: Boolean, positionMs: Long, speed: Double) = JSONObject()
         .put("type", "state").put("playing", playing).put("positionMs", positionMs).put("speed", speed)
 
+    /** The SIDAmp page's volume (it turns its own sound up or down). */
+    @Volatile private var pageVolume = 1.0
+
     fun setVolume(level: Double) {
+        val v = level.coerceIn(0.0, 1.0)
         main.post {
-            session?.setVolume(level)
-            _state.value = _state.value.copy(volume = level.coerceIn(0.0, 1.0))
+            if (pageMode) {
+                pageVolume = v
+                session?.sendToPage(JSONObject().put("type", "volume").put("level", v))
+            } else session?.setVolume(v)
+            _state.value = _state.value.copy(volume = v)
         }
     }
 

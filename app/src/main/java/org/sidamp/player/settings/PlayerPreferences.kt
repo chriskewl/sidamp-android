@@ -84,6 +84,8 @@ enum class TvScreen(val key: String, val label: String, val detail: String) {
     ALBUM("album", "Album and title", "Cover, title, artist and the SID credit"),
     PICTURE("picture", "Picture", "The whole picture, sharp; the cover for songs without one"),
     TITLE_CARD("card", "Title card", "The .MUS title card, large"),
+    CARD_LYRICS("cardlyrics", "Title card and lyrics", "The title card with the words underneath, in time"),
+    BIG_LYRICS("lyrics", "Big lyrics", "The words large, the sung line in your lyric style"),
     SCREENSAVER("screensaver", "Screensaver", "Only the title card, jumping to a new spot")
 }
 

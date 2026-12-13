@@ -200,6 +200,11 @@ class SidAudioPlayer(
         scope.launch {
             repository.config.collect { cfg ->
                 cast.setScreen(cfg.tvScreen.key, cfg.screensaverDouble)
+                cast.setLyricStyle(
+                    if (cfg.lyricFontMode == org.sidamp.player.settings.LyricFontMode.C64) "c64" else "modern",
+                    if (cfg.lyricColorMode == org.sidamp.player.settings.LyricColorMode.ORIGINAL_C64) "c64" else "white",
+                    cfg.lyricStyle.name.lowercase()
+                )
                 mixer.sidModel = cfg.sidModel
                 mixer.stereoSeparation = cfg.stereoSeparation
                 mixer.masterVolume = cfg.masterVolume
@@ -707,6 +712,20 @@ class SidAudioPlayer(
         return runCatching { repository.tvImages(d) }.getOrNull()
     }
 
+    private var castLyricsFor: String? = null
+    private var castLyricsJson: org.json.JSONObject? = null
+
+    /** The playing song's lyric lines for the TV page (built once per song). */
+    private fun castLyrics(): org.json.JSONObject? {
+        val id = playlistItems.getOrNull(currentIndex)?.mediaId ?: return null
+        val d = repository.activeDetails.value?.takeIf { it.trackId == id } ?: return null
+        if (castLyricsFor != id) {
+            castLyricsFor = id
+            castLyricsJson = runCatching { org.sidamp.player.cast.LyricsJson.of(d.parsedWds) }.getOrNull()
+        }
+        return castLyricsJson
+    }
+
     /** The song's details for the TV, from the playing item (title, artist, credit line, cover). */
     private fun castMeta(): CastMeta {
         val md = playlistItems.getOrNull(currentIndex)?.mediaMetadata
@@ -720,7 +739,8 @@ class SidAudioPlayer(
             positionMs = mixer.currentPositionMs(),
             speed = mixer.tempoMultiplier,
             picture = tvImages()?.first,
-            card = tvImages()?.second
+            card = tvImages()?.second,
+            lyrics = castLyrics()
         )
     }
 
@@ -757,6 +777,7 @@ class SidAudioPlayer(
         }
         val startNs = System.nanoTime()
         var producedUs = 0L
+        var sentLyric = -1
         while (isActive && playWhenReadyFlag && cast.isCasting) {
             val aheadUs = producedUs - (System.nanoTime() - startNs) / 1000
             if (aheadUs > CAST_LEAD_US) {
@@ -764,6 +785,9 @@ class SidAudioPlayer(
                 continue
             }
             val frames = mixer.renderStereoPcm(pcmBuffer, framesPerBlock)
+            // The sung line, stamped with where this block starts in the TV's stream.
+            val lyricNow = mixer.activeLyricIndex
+            if (lyricNow != sentLyric) { sentLyric = lyricNow; cast.lyric(lyricNow) }
             if (frames > 0) {
                 cast.writePcm(pcmBuffer, frames, sampleRate)
                 producedUs += frames * 1_000_000L / sampleRate
@@ -773,6 +797,7 @@ class SidAudioPlayer(
             }
             if (uiCounter % 20 == 0) notifyUiState()
             if (uiCounter % 50 == 0) cast.reportPosition(mixer.currentPositionMs(), mixer.tempoMultiplier)
+            if (uiCounter % 250 == 0) cast.lyric(sentLyric) // a TV that joined mid-song gets the sung line too
             if (uiCounter % 250 == 0) mainHandler.post { saveResume() }
             if (frames < framesPerBlock || mixer.isSongFinished()) {
                 onTrackNaturallyCompleted()
