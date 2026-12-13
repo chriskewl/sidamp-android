@@ -104,6 +104,7 @@ class CastStreamServer(private val context: Context) {
     private fun serve(socket: Socket) {
         try {
             socket.soTimeout = 10_000
+            socket.tcpNoDelay = true // send each sound frame now, not batched up
             val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.ISO_8859_1))
             val requestLine = reader.readLine() ?: return socket.close()
             while (true) { val h = reader.readLine() ?: break; if (h.isEmpty()) break }

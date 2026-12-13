@@ -1,6 +1,8 @@
 package org.sidamp.player.cast
 
 import android.content.Context
+import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +46,16 @@ class CastHub private constructor(context: Context) {
     private val main = Handler(Looper.getMainLooper())
     val discovery = CastDiscovery(appContext)
     private val server = CastStreamServer(appContext)
+    /**
+     * Keeps this phone's Wi-Fi fully awake while casting. Without it Android's Wi-Fi power saving sends
+     * the stream in bursts, and the TV's sound drops out and comes back.
+     */
+    private val wifiLock: WifiManager.WifiLock? = runCatching {
+        val wm = appContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        @Suppress("DEPRECATION")
+        val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        wm.createWifiLock(mode, "SIDAmp:cast").apply { setReferenceCounted(false) }
+    }.getOrNull()
     private var session: CastSession? = null
     private var encoder: AacStreamEncoder? = null
     private var encoderRate = 0
@@ -70,6 +82,7 @@ class CastHub private constructor(context: Context) {
                 return@post
             }
             _state.value = CastState(CastState.Phase.CONNECTING, device.name)
+            runCatching { wifiLock?.acquire() }
             var self: CastSession? = null
             val s = CastSession(device, object : CastSession.Listener {
                 override fun onReady(session: CastSession) {
@@ -119,6 +132,7 @@ class CastHub private constructor(context: Context) {
     }
 
     private fun end(error: String?) {
+        runCatching { if (wifiLock?.isHeld == true) wifiLock.release() }
         main.removeCallbacks(pendingLoad)
         pageMode = false
         session = null
