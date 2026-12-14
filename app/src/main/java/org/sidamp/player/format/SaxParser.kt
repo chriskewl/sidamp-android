@@ -11,12 +11,10 @@ data class SaxPicture(val type: Int, val crop: Int, val data: ByteArray) {
     companion object {
         const val KOALA = 1
         const val DOODLE = 2
-        const val C64U_FULL = 128
-        const val C64U_FULL_PALETTE = 129
+        /** PU type 128: an .FPI file byte for byte (see [FpiPicture]); 129-255 are reserved. */
+        const val C64U_FPI = 128
         const val KOALA_SIZE = 10003
         const val DOODLE_SIZE = 9218
-        const val C64U_PIXELS_SIZE = 384 * 256 / 2 // 4 bits a pixel
-        const val C64U_PALETTE_SIZE = 48 // 16 colors x R, G, B
     }
 }
 
@@ -176,9 +174,8 @@ object SaxParser {
                 type == "PU" -> if (seenTypes.add("PU") && slice.size >= 2 && !truncated) {
                     val picType = slice[0].toInt() and 0xFF
                     val payload = slice.copyOfRange(2, slice.size)
-                    val valid = (picType == SaxPicture.C64U_FULL && payload.size == SaxPicture.C64U_PIXELS_SIZE) ||
-                        (picType == SaxPicture.C64U_FULL_PALETTE &&
-                            payload.size == SaxPicture.C64U_PIXELS_SIZE + SaxPicture.C64U_PALETTE_SIZE)
+                    // Type 128 = an .FPI file (spec of 2026-12-11); other types are reserved: skipped.
+                    val valid = picType == SaxPicture.C64U_FPI && FpiPicture.isValid(payload)
                     if (valid) picU = SaxPicture(picType, slice[1].toInt() and 0xFF, payload)
                 }
                 else -> Unit // unknown, not must-understand: skip it

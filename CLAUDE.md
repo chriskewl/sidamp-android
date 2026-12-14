@@ -33,8 +33,7 @@ Menu items, setting names and choices are in Title Case ("Look and Lyrics", "Big
   art: 0 middle, 1 left, 2 right), then the file. Files from before the crop byte are skipped (re-save them).
   `PU` = C64U picture: **spec changed 2026-12-11**: type 128 = an .FPI file byte for byte (16-byte "FPIC" header, flags 3 =
   48-byte palette follows, then 49,152 pixel bytes in 192 columns of 256 rows, low nibble = left pixel; maybe 304 trailing
-  bytes). `C64ArtRenderer.decodeC64uFull` still reads the OLD layout (rows, high nibble left, type 129 palette after):
-  update it before trusting PU art. Android uses PU, else PI, for art. `MX` = one byte per part (0 default, 1 left, 2 right, 3 center; the app honors it).
+  bytes). Read by `format/FpiPicture.kt` (since 2026-12-13; type 129+ reserved, skipped). Android uses PU, else PI, for art. `MX` = one byte per part (0 default, 1 left, 2 right, 3 center; the app honors it).
   Tags (TI AR AL YR RD SD GN BP CO LY AN SY TK) are ASCII, up to 64 bytes. Skip unknown sections;
   refuse an unknown section whose first letter has bit 7 set; never drop unknown sections when rewriting.
 - **Library, disk images and .SID:** follow `docs/LIBRARY-AND-SID.md` (shared with SIDAmp Desktop: folders,

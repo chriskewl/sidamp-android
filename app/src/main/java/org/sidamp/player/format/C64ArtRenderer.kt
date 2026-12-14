@@ -66,31 +66,14 @@ object C64ArtRenderer {
     fun decodeRaw(pic: SaxPicture): Bitmap? = when (pic.type) {
         SaxPicture.KOALA -> decodeKoala(pic.data)
         SaxPicture.DOODLE -> decodeDoodle(pic.data)
-        SaxPicture.C64U_FULL, SaxPicture.C64U_FULL_PALETTE -> decodeC64uFull(pic.data, pic.type == SaxPicture.C64U_FULL_PALETTE)
+        SaxPicture.C64U_FPI -> decodeC64uFull(pic.data)
         else -> null
     }
 
-    /**
-     * PU type 128/129: 384x256, 4 bits a pixel, rows top to bottom. ASSUMED until the spec says: the high
-     * nibble is the left pixel; type 129's 48-byte palette follows the pixels as 16 x (R, G, B); type 128
-     * uses the C64 palette.
-     */
-    private fun decodeC64uFull(data: ByteArray, ownPalette: Boolean): Bitmap? {
-        val pixelBytes = SaxPicture.C64U_PIXELS_SIZE
-        if (data.size != pixelBytes + if (ownPalette) SaxPicture.C64U_PALETTE_SIZE else 0) return null
-        val palette = if (ownPalette) IntArray(16) { i ->
-            val r = data[pixelBytes + i * 3].toInt() and 0xFF
-            val g = data[pixelBytes + i * 3 + 1].toInt() and 0xFF
-            val b = data[pixelBytes + i * 3 + 2].toInt() and 0xFF
-            (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-        } else C64_PALETTE
-        val pixels = IntArray(384 * 256)
-        for (i in 0 until pixelBytes) {
-            val v = data[i].toInt() and 0xFF
-            pixels[i * 2] = palette[v ushr 4]
-            pixels[i * 2 + 1] = palette[v and 0x0F]
-        }
-        return Bitmap.createBitmap(pixels, 384, 256, Bitmap.Config.ARGB_8888)
+    /** PU type 128: an .FPI file, 384x256 (see [FpiPicture]). */
+    private fun decodeC64uFull(data: ByteArray): Bitmap? {
+        val pixels = FpiPicture.decodeArgb(data, C64_PALETTE) ?: return null
+        return Bitmap.createBitmap(pixels, FpiPicture.WIDTH, FpiPicture.HEIGHT, Bitmap.Config.ARGB_8888)
     }
 
     private fun decodeKoala(data: ByteArray): Bitmap? {

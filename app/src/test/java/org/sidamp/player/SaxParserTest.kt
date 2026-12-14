@@ -151,12 +151,40 @@ class SaxParserTest {
         val song = SaxParser.parse(old).getOrThrow()
         assertEquals(null, song.picture)
         assertTrue(song.parts.containsKey(1))
-        // PU: C64U picture, 128 = 49,152 bytes, 129 = plus a 48-byte palette.
-        val pu = head + part + sec("PU", byteArrayOf(0x81.toByte(), 0) + ByteArray(49152 + 48)) + sec("EN", ByteArray(0))
+        // PU: type 128 = an .FPI file (header, optional palette, 49,152 pixel bytes in columns).
+        val pu = head + part + sec("PU", byteArrayOf(0x80.toByte(), 0) + fpi(palette = true)) + sec("EN", ByteArray(0))
         val enhanced = SaxParser.parse(pu).getOrThrow().enhancedPicture
         assertNotNull(enhanced)
-        assertEquals(129, enhanced!!.type)
+        assertEquals(128, enhanced!!.type)
         val badPu = head + part + sec("PU", byteArrayOf(0x80.toByte(), 0) + ByteArray(100)) + sec("EN", ByteArray(0))
         assertEquals(null, SaxParser.parse(badPu).getOrThrow().enhancedPicture)
+        // Type 129 is reserved now: skipped.
+        val reserved = head + part + sec("PU", byteArrayOf(0x81.toByte(), 0) + fpi(palette = false)) + sec("EN", ByteArray(0))
+        assertEquals(null, SaxParser.parse(reserved).getOrThrow().enhancedPicture)
+    }
+
+    /** A blank .FPI file, with or without its own palette, plus the 304 bytes some files carry. */
+    private fun fpi(palette: Boolean): ByteArray {
+        val header = byteArrayOf('F'.code.toByte(), 'P'.code.toByte(), 'I'.code.toByte(), 'C'.code.toByte(), 1,
+            if (palette) 3 else 0, 0x80.toByte(), 1, 0, 1, 1, 192.toByte(), 0, 0, 0, 0)
+        return header + ByteArray(if (palette) 48 else 0) + ByteArray(49152) + ByteArray(304)
+    }
+
+    @Test
+    fun fpiPixelsAreColumnsWithTheLeftPixelLow() {
+        val data = fpi(palette = false)
+        // Column 1, row 2: left pixel color 5 (low nibble), right pixel color 10 (high nibble).
+        data[16 + 1 * 256 + 2] = 0xA5.toByte()
+        val pal = IntArray(16) { it }
+        val px = org.sidamp.player.format.FpiPicture.decodeArgb(data, pal)!!
+        assertEquals(5, px[2 * 384 + 2])
+        assertEquals(10, px[2 * 384 + 3])
+        assertEquals(0, px[2 * 384 + 1])
+        // With its own palette (flags 3): color 1 is the second R, G, B triple.
+        val withPal = fpi(palette = true)
+        withPal[16 + 3] = 0x12; withPal[16 + 4] = 0x34; withPal[16 + 5] = 0x56
+        withPal[16 + 48] = 0x01 // column 0, row 0: left pixel color 1
+        val px2 = org.sidamp.player.format.FpiPicture.decodeArgb(withPal, pal)!!
+        assertEquals(0xFF123456.toInt(), px2[0])
     }
 }
