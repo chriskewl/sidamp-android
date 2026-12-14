@@ -162,9 +162,8 @@ Use American spelling everywhere, on-screen text included.
   sound within 3 s. TV waiting screen: the C64 sprite bolt and "SIDAmp" in the C64 font.
 - TV page sizing (2026-12-13): Chris's Chromecast lays the page out at 1021x574 (devicePixelRatio 1.33), so C64
   images, C64-font text and the bolt are sized in whole *TV* pixels (`tvScale()`/`fitWhole()` in receiver.js), never
-  page pixels; otherwise lines run through the lettering. Corrected 2026-12-13: the Chromecast always draws on a 1280x720 surface
-  and stretches 1.5x to the TV, whatever the page size (961x540, 1021x574) or devicePixelRatio says: scale = 720 / page
-  height, and only even surface scales are clean (`tvScale()`, `needsEven()`). Same song resent: the page keeps its image
+  page pixels; otherwise lines run through the lettering. Found 2026-12-13: with scale = devicePixelRatio, whole scales (odd too) look clean at 1021x574;
+  at 961x540 x1.33 (exactly 720 tall) only even ones do (`needsEven()`). Assuming a fixed 1280x720 surface made banding. Same song resent: the page keeps its image
   addresses (new ones made the background flicker). C64-font reversed lyric spans are already reversed glyphs: color only, no background. Screen step 1 (Album, Picture, Title card, Screensaver)
   approved.
 - Step 2 (built 2026-12-13): lyrics on TV. The song message carries `lyricsUrl`: the page fetches the lines (`cast/LyricsJson.kt`) from
