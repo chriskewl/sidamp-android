@@ -398,8 +398,8 @@ internal fun ModernLibraryScreen(
     isPlaying: Boolean,
     positionMs: Long,
     durationMs: Long,
-    onPlayTrack: (PlayableTrack) -> Unit,
-    onShuffleAll: () -> Unit,
+    onPlayTrack: (PlayableTrack, List<PlayableTrack>) -> Unit,
+    onShuffleAll: (List<PlayableTrack>) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onAddFolder: () -> Unit,
     onAddFile: () -> Unit,
@@ -567,7 +567,7 @@ internal fun ModernLibraryScreen(
                             Text(if (sortAz) "A to Z" else "Folder Order", color = ModernText2, fontSize = sz(13), fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.weight(1f))
-                        ModernChipButton(Icons.Default.Shuffle, "Shuffle", onClick = onShuffleAll)
+                        ModernChipButton(Icons.Default.Shuffle, "Shuffle", onClick = { onShuffleAll(shown) })
                     }
                     if (shown.isEmpty()) {
                         EmptyNote(if (filter == LibraryFilter.FAVORITES) "No favorites yet. Tap the star on a song." else "No songs found.")
@@ -575,7 +575,7 @@ internal fun ModernLibraryScreen(
                         LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
                             items(shown, key = { it.id }) { track ->
                                 var menu by remember { mutableStateOf(false) }
-                                TrackRow(repository, track, config, current = track.id == currentTrack?.id, onClick = { onPlayTrack(track) }) {
+                                TrackRow(repository, track, config, current = track.id == currentTrack?.id, onClick = { onPlayTrack(track, shown) }) {
                                     Box {
                                         RoundIconButton(Icons.Default.MoreVert, "More options", tint = ModernText3, iconSize = 20.dp) { menu = true }
                                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -959,6 +959,7 @@ internal fun PlayerSheet(
     repository: SongRepository,
     initialTab: SheetTab,
     tracks: List<PlayableTrack>,
+    queueSource: String = "All Songs",
     currentTrack: PlayableTrack?,
     details: ActiveSongDetails?,
     config: SidAmpConfig,
@@ -1023,10 +1024,10 @@ internal fun PlayerSheet(
                 SheetTab.UP_NEXT -> {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 6.dp)) {
                         if (LocalUiStyle.current.retro) {
-                            Text("From: All Songs", fontSize = sz(14), color = ModernText2, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+                            Text("From: $queueSource", fontSize = sz(14), color = ModernText2, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
                         } else Column(Modifier.weight(1f)) {
                             Text("PLAYING FROM", fontSize = sz(12), color = ModernText3, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
-                            Text("Library · All Songs", fontSize = sz(15), fontWeight = FontWeight.SemiBold)
+                            Text(if (queueSource == "All Songs" || queueSource == "Favorites") "Library · $queueSource" else queueSource, fontSize = sz(15), fontWeight = FontWeight.SemiBold)
                         }
                         ModernChipButton(Icons.Default.Shuffle, "Shuffle", highlight = shuffleOn, onClick = onShuffle)
                     }

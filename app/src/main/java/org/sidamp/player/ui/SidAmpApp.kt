@@ -289,11 +289,13 @@ private fun SidAmpAppContent(
     }
     // The queue is the whole library (it follows the library); start at the song that was tapped.
     // Shuffle stays as it is unless asked (Shuffle all turns it on): tapping a song used to switch it off.
-    fun playTrack(track: PlayableTrack, shuffle: Boolean? = null) {
+    /** Plays [track] with [list] as the queue: the Library view it was picked from (All Songs, Favorites, a folder...). */
+    fun playTrack(track: PlayableTrack, shuffle: Boolean? = null, list: List<PlayableTrack> = tracks) {
         val c = controller ?: return
         val pkg = context.packageName
-        val queue = tracks.map { it.toMediaItem(packageName = pkg, isFavorite = it.id in config.favorites) }
-        val index = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+        val source = list.ifEmpty { tracks }
+        val queue = source.map { it.toMediaItem(packageName = pkg, isFavorite = it.id in config.favorites) }
+        val index = source.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
         if (shuffle != null) c.shuffleModeEnabled = shuffle
         c.setMediaItems(queue, index, 0L)
         c.prepare()
@@ -396,8 +398,9 @@ private fun SidAmpAppContent(
                 isPlaying = isPlaying,
                 positionMs = positionMs,
                 durationMs = durationMs,
-                onPlayTrack = { playTrack(it); playerOpen = true },
-                onShuffleAll = { tracks.randomOrNull()?.let { playTrack(it, shuffle = true); playerOpen = true } },
+                onPlayTrack = { t, list -> playTrack(t, list = list); playerOpen = true },
+                // Shuffle plays only the songs in view (Favorites, a folder...), not the whole library.
+                onShuffleAll = { list -> list.randomOrNull()?.let { playTrack(it, shuffle = true, list = list); playerOpen = true } },
                 onToggleFavorite = toggleFavorite,
                 onAddFolder = onPickFolder,
                 onAddFile = onPickFile,
@@ -471,13 +474,15 @@ private fun SidAmpAppContent(
     }
 
     sheetTab?.let { tab ->
+        val sheetQueue = run {
+            val byId = tracks.associateBy { it.id }
+            queueIds.mapNotNull { byId[it] }.ifEmpty { tracks }
+        }
         PlayerSheet(
             repository = repository,
             initialTab = tab,
-            tracks = run {
-                val byId = tracks.associateBy { it.id }
-                queueIds.mapNotNull { byId[it] }.ifEmpty { tracks }
-            },
+            tracks = sheetQueue,
+            queueSource = queueSourceLabel(sheetQueue, tracks, config.favorites),
             currentTrack = currentTrack,
             details = activeDetails,
             config = config,
@@ -974,4 +979,12 @@ private fun LoadingLibraryScreen(songsFound: Int) {
             )
         }
     }
+}
+
+/** Where the queue came from, for Up Next's "From:" line: All Songs, Favorites, a folder or disk, or Picked Songs. */
+internal fun queueSourceLabel(queue: List<PlayableTrack>, all: List<PlayableTrack>, favorites: Set<String>): String = when {
+    queue.isEmpty() || queue.size == all.size -> "All Songs"
+    queue.all { it.id in favorites } -> "Favorites"
+    queue.map { it.folderLabel }.distinct().size == 1 -> queue.first().folderLabel.substringAfterLast('/')
+    else -> "Picked Songs"
 }
