@@ -116,7 +116,7 @@ internal fun CastSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF1E2030)) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 18.dp)) {
             if (state.active && choosingScreen) {
-                Text("TV screen", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
+                Text("TV Screen", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
                 org.sidamp.player.settings.TvScreen.entries.forEach { t ->
                     DeviceRow(Icons.Default.Tv, t.label, t.detail, selected = t == tvScreen) {
                         onTvScreen(t)
@@ -130,13 +130,13 @@ internal fun CastSheet(
                     fontSize = 13.sp, color = ModernText2, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 14.dp)
                 )
                 if (hub.onSidAmpPage) {
-                    DeviceRow(Icons.Default.Tv, "TV screen", tvScreen.label, selected = false) { choosingScreen = true }
+                    DeviceRow(Icons.Default.Tv, "TV Screen", tvScreen.label, selected = false) { choosingScreen = true }
                     // The lyrics' font, on the TV and the phone alike (the same setting as the Lyrics tab's).
                     Row(
                         Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Lyrics font", fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        Text("Lyrics Font", fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                         listOf(false to "Modern", true to "C64").forEach { (c64, label) ->
                             val on = c64 == lyricsC64
                             OutlinedButton(
@@ -153,7 +153,7 @@ internal fun CastSheet(
                 if (state.volume >= 0) {
                     var vol by remember(state.deviceName) { mutableFloatStateOf(state.volume.toFloat()) }
                     Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("TV volume", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text("TV Volume", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text("${(vol * 100).toInt()}%", fontSize = 14.sp, color = ModernText2)
                     }
                     Slider(
@@ -169,9 +169,9 @@ internal fun CastSheet(
                         onClick = { hub.disconnect(); onDismiss() },
                         colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                         modifier = Modifier.weight(1f).height(44.dp)
-                    ) { Text("Stop casting", fontWeight = FontWeight.SemiBold) }
+                    ) { Text("Stop Casting", fontWeight = FontWeight.SemiBold) }
                     OutlinedButton(onClick = { switching = true }, modifier = Modifier.weight(1f).height(44.dp)) {
-                        Text("Switch device", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("Switch Device", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Text(
@@ -179,8 +179,8 @@ internal fun CastSheet(
                     fontSize = 13.sp, color = ModernText2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
                 )
             } else {
-                Text("Cast to", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
-                DeviceRow(Icons.Default.PhoneAndroid, "This phone", "Speaker or headphones", selected = !state.active) {
+                Text("Cast To", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
+                DeviceRow(Icons.Default.PhoneAndroid, "This Phone", "Speaker or headphones", selected = !state.active) {
                     if (state.active) hub.disconnect()
                     onDismiss()
                 }

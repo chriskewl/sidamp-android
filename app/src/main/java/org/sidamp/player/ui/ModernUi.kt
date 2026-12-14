@@ -67,6 +67,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Folder
@@ -1046,162 +1049,199 @@ internal fun ModernSettingsScreen(
     onTvScreen: (org.sidamp.player.settings.TvScreen) -> Unit = {},
     onScreensaverDouble: (Boolean) -> Unit = {}
 ) {
+    // Settings is a short list; each row opens its own page (design canvas page "Settings (new)").
     var picker by remember { mutableStateOf<String?>(null) }
+    var page by rememberSaveable { mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(enabled = page != null) { page = null }
+    val folderSummary = when (config.savedTreeUris.size) { 0 -> "Add a folder"; 1 -> "1 folder"; else -> "${config.savedTreeUris.size} folders" } +
+        if (savedFiles.isNotEmpty()) " · ${savedFiles.size} single file${if (savedFiles.size == 1) "" else "s"}" else ""
+    val title = when (page) {
+        "library" -> "Library"; "sound" -> "Sound"; "look" -> "Look and Lyrics"
+        "casting" -> "Casting"; "auto" -> "Android Auto and Lock Screen"; else -> "Settings"
+    }
     Column(Modifier.fillMaxSize().background(ModernBg).statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(60.dp).padding(start = 4.dp)) {
-            RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = onBack)
-            Text("Settings", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = { if (page != null) page = null else onBack() })
+            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp)) {
-            SectionLabel("Appearance")
-            SegRow(
-                "Theme", AppTheme.entries, config.appTheme, { it.label }, onTheme,
-                if (config.appTheme == AppTheme.RETRO) "The C64 font, C64 colors and the C64 edition's buttons."
-                else "Clean and modern. Title cards and covers stay C64."
-            )
-
-            SectionLabel("Sound")
-            SegRow(
-                "SID chip", listOf(SidModel.MOS_6581, SidModel.MOS_8580), config.sidModel,
-                { if (it == SidModel.MOS_6581) "6581" else "8580" }, onSidModel,
-                if (config.sidModel == SidModel.MOS_8580) "8580 (C64C, C128D): crisp filter, clean headroom."
-                else "6581 (original C64): warmer filter with grit."
-            )
-            NavRow("Machine clock", clockLabel(config.clockPreference)) { picker = "clock" }
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Row { Text("Volume", fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Text("${config.masterVolume}%", color = ModernText2) }
-                Slider(
-                    value = config.masterVolume.toFloat(), onValueChange = { onVolume(it.toInt()) },
-                    valueRange = 0f..100f, steps = 19,
-                    colors = SliderDefaults.colors(thumbColor = C64Yellow, activeTrackColor = C64Yellow, inactiveTrackColor = ModernTrack)
-                )
-                Text("SIDAmp's own level, apart from the phone's volume: match SID songs to your other music.", fontSize = 12.sp, color = ModernText3)
-            }
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Row { Text("Stereo width", fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Text("${(config.stereoSeparation * 100).toInt()}%", color = ModernText2) }
-                Slider(
-                    value = config.stereoSeparation, onValueChange = onStereo,
-                    colors = SliderDefaults.colors(thumbColor = C64Yellow, activeTrackColor = C64Yellow, inactiveTrackColor = ModernTrack)
-                )
-                Row { Text("Mono", fontSize = 12.sp, color = ModernText3, modifier = Modifier.weight(1f)); Text("Full", fontSize = 12.sp, color = ModernText3) }
-            }
-            SwitchRow("Mono songs on both SIDs", "A one-SID song plays through both speakers.", config.monoMirrorSecondSid, onMonoMirror)
-
-            SectionLabel("Playback")
-            NavRow("Song endings", gapLabel(config.gapKillerMode)) { picker = "gap" }
-
-            SectionLabel("Library")
-            SegRow(
-                "Song names", SongNameStyle.entries, config.songNameStyle, { it.label }, onSongNames,
-                "Names in capitals are shown as \"Runnin' Down a Dream\". Files and title cards are never changed."
-            )
-            NavRow(
-                "Music folders",
-                when (config.savedTreeUris.size) { 0 -> "Add a folder"; 1 -> "1 folder"; else -> "${config.savedTreeUris.size} folders" } +
-                    if (savedFiles.isNotEmpty()) " · ${savedFiles.size} single file${if (savedFiles.size == 1) "" else "s"}" else "",
-                onClick = { if (config.savedTreeUris.isEmpty() && savedFiles.isEmpty()) onAddFolder() else picker = "folders" }
-            )
-            NavRow(
-                "Rescan folders",
-                when {
-                    scanning -> "Scanning…"
-                    lastScan != null -> "${lastScan.songs} songs · ${lastScan.added} new · ${lastScan.removed} removed"
-                    else -> "Find new songs and drop ones you deleted"
-                },
-                onClick = { if (!scanning) onRescan() }
-            )
-
-            SectionLabel("Casting")
-            SwitchRow(
-                "Cast to TVs and speakers (preview)",
-                if (config.castingEnabled) "Shows the Cast button and looks for Chromecasts on your Wi-Fi. Preview: the TV runs about 10 seconds behind, and song endings can be cut off."
-                else "Shows the Cast button and looks for Chromecasts on your Wi-Fi. Off by default; nothing is sent until you pick a device. With this off, SIDAmp never uses the network.",
-                config.castingEnabled, onCasting
-            )
-            if (config.castingEnabled) {
-                NavRow("TV screen", config.tvScreen.label) { picker = "tvscreen" }
-                if (config.tvScreen == org.sidamp.player.settings.TvScreen.SCREENSAVER) {
-                    SwitchRow("Double-size screensaver", "The title card at twice the size.", config.screensaverDouble, onScreensaverDouble)
+            when (page) {
+                null -> {
+                    Spacer(Modifier.height(8.dp))
+                    HubRow(Icons.Default.Folder, "Library",
+                        folderSummary + if (tracks.isNotEmpty()) " · ${tracks.size} songs" else "") { page = "library" }
+                    HubRow(Icons.Default.GraphicEq, "Sound",
+                        "${if (config.sidModel == SidModel.MOS_6581) "6581" else "8580"} · Volume ${config.masterVolume}% · Stereo ${(config.stereoSeparation * 100).toInt()}%") { page = "sound" }
+                    HubRow(Icons.Default.TextFields, "Look and Lyrics",
+                        "${config.appTheme.label} Theme · ${if (config.lyricFontMode == LyricFontMode.C64) "C64" else "Modern"} Lyrics") { page = "look" }
+                    HubRow(Icons.Default.Cast, "Casting",
+                        if (config.castingEnabled) "On · ${config.tvScreen.label} on the TV" else "Off") { page = "casting" }
+                    HubRow(Icons.Default.DirectionsCar, "Android Auto and Lock Screen",
+                        "${config.carCover.label} · ${config.noPictureCover.label} when there's no picture") { page = "auto" }
+                    HorizontalDivider(color = ModernTrack, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+                    HubRow(Icons.Default.Info, "About SIDAmp", "Version ${appVersion()} · credits, thanks and source code", onClick = onOpenAbout)
                 }
-            }
-
-            SectionLabel("Android Auto and lock screen")
-            SegRow(
-                "Cover", CarCover.entries, config.carCover, { it.label }, onCarCover,
-                when (config.carCover) {
-                    CarCover.PICTURE -> "The song's picture."
-                    CarCover.TITLE_CARD -> "The .MUS title card, even when the song has a picture."
-                    CarCover.BOTH -> "The .MUS title card above the picture."
+                "library" -> {
+                    SectionLabel("Your songs")
+                    NavRow("Music Folders", folderSummary,
+                        onClick = { if (config.savedTreeUris.isEmpty() && savedFiles.isEmpty()) onAddFolder() else picker = "folders" })
+                    NavRow(
+                        "Rescan Folders",
+                        when {
+                            scanning -> "Scanning…"
+                            lastScan != null -> "${lastScan.songs} songs · ${lastScan.added} new · ${lastScan.removed} removed"
+                            else -> "Find new songs and drop ones you deleted"
+                        },
+                        onClick = { if (!scanning) onRescan() }
+                    )
+                    SectionLabel("Names")
+                    SegRow(
+                        "Song Names", SongNameStyle.entries, config.songNameStyle, { it.label }, onSongNames,
+                        "Names in capitals are shown as \"Runnin' Down a Dream\". Files and title cards are never changed."
+                    )
                 }
-            )
-            SegRow(
-                "No picture", NoPictureCover.entries, config.noPictureCover, { it.label }, onNoPicture,
-                "What a song without a picture shows. Applies from the next song."
-            )
-
-            SectionLabel("Lyrics")
-            SegRow("Font", listOf(LyricFontMode.MODERN, LyricFontMode.C64), config.lyricFontMode, { if (it == LyricFontMode.C64) "C64" else "Modern" }, onLyricFont)
-            SegRow("Colors", listOf(LyricColorMode.MONOCHROME_WHITE, LyricColorMode.ORIGINAL_C64), config.lyricColorMode,
-                { if (it == LyricColorMode.ORIGINAL_C64) "C64 colors" else "White" }, onLyricColor)
-            SegRow("Current line", LyricStyle.entries, config.lyricStyle,
-                { when (it) { LyricStyle.HIGHLIGHT -> "Highlight"; LyricStyle.MARKERS -> "Markers"; LyricStyle.REVERSE -> "Reverse"; LyricStyle.LARGER -> "Larger" } }, onLyricStyle)
-
-            SectionLabel("Online")
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Look up song info", fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Planned", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.Black,
-                            modifier = Modifier.clip(rs(8.dp)).background(C64Cyan).padding(horizontal = 7.dp, vertical = 2.dp))
+                "sound" -> {
+                    SectionLabel("The SID")
+                    SegRow(
+                        "SID Chip", listOf(SidModel.MOS_6581, SidModel.MOS_8580), config.sidModel,
+                        { if (it == SidModel.MOS_6581) "6581" else "8580" }, onSidModel,
+                        if (config.sidModel == SidModel.MOS_8580) "8580 (C64C, C128D): crisp filter, clean headroom."
+                        else "6581 (original C64): warmer filter with grit."
+                    )
+                    SectionLabel("Machine clock")
+                    Text("Sidplayer runs at 60 calls a second either way; this sets the SID's pitch.",
+                        fontSize = 13.sp, color = ModernText2, modifier = Modifier.padding(horizontal = 20.dp))
+                    ClockPreference.entries.forEach { c ->
+                        RadioLine(clockLabel(c), clockDetail(c), c == config.clockPreference) { onClock(c) }
                     }
-                    Text("Fills in title, artist, year and covers from MusicBrainz. Sends only the title and artist. Off by default.",
-                        fontSize = 13.sp, color = ModernText2)
+                    SectionLabel("Level and stereo")
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                        Row { Text("Volume", fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Text("${config.masterVolume}%", color = ModernText2) }
+                        Slider(
+                            value = config.masterVolume.toFloat(), onValueChange = { onVolume(it.toInt()) },
+                            valueRange = 0f..100f, steps = 19,
+                            colors = SliderDefaults.colors(thumbColor = C64Yellow, activeTrackColor = C64Yellow, inactiveTrackColor = ModernTrack)
+                        )
+                        Text("SIDAmp's own level, apart from the phone's volume: match SID songs to your other music.", fontSize = 12.sp, color = ModernText3)
+                    }
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                        Row { Text("Stereo Width", fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Text("${(config.stereoSeparation * 100).toInt()}%", color = ModernText2) }
+                        Slider(
+                            value = config.stereoSeparation, onValueChange = onStereo,
+                            colors = SliderDefaults.colors(thumbColor = C64Yellow, activeTrackColor = C64Yellow, inactiveTrackColor = ModernTrack)
+                        )
+                        Row { Text("Mono", fontSize = 12.sp, color = ModernText3, modifier = Modifier.weight(1f)); Text("Full", fontSize = 12.sp, color = ModernText3) }
+                    }
+                    SwitchRow("Mono Songs on Both SIDs", "A one-SID song plays through both speakers.", config.monoMirrorSecondSid, onMonoMirror)
+                    SectionLabel("Song endings")
+                    GapKillerMode.entries.forEach { m ->
+                        RadioLine(gapLabel(m), gapDetail(m), m == config.gapKillerMode) { onGapKiller(m) }
+                    }
                 }
-                Switch(checked = false, onCheckedChange = null, enabled = false)
+                "look" -> {
+                    SectionLabel("Theme")
+                    SegRow(
+                        "Theme", AppTheme.entries, config.appTheme, { it.label }, onTheme,
+                        if (config.appTheme == AppTheme.RETRO) "The C64 font, C64 colors and the C64 edition's buttons."
+                        else "Clean and modern. Title cards and covers stay C64."
+                    )
+                    SectionLabel("Lyrics")
+                    SegRow("Font", listOf(LyricFontMode.MODERN, LyricFontMode.C64), config.lyricFontMode, { if (it == LyricFontMode.C64) "C64" else "Modern" }, onLyricFont)
+                    SegRow("Colors", listOf(LyricColorMode.MONOCHROME_WHITE, LyricColorMode.ORIGINAL_C64), config.lyricColorMode,
+                        { if (it == LyricColorMode.ORIGINAL_C64) "C64 Colors" else "White" }, onLyricColor)
+                    SectionLabel("Current line")
+                    LyricStyle.entries.forEach { st ->
+                        RadioLine(lyricStyleLabel(st), lyricStyleDetail(st), st == config.lyricStyle) { onLyricStyle(st) }
+                    }
+                    Text("Lyrics on the TV follow these too.", fontSize = 13.sp, color = ModernText3,
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp))
+                }
+                "casting" -> {
+                    Spacer(Modifier.height(6.dp))
+                    SwitchRow(
+                        "Cast to TVs and Speakers",
+                        if (config.castingEnabled) "Shows the Cast button and finds Chromecasts on your Wi-Fi. The sound stays on your home network, about a second behind the phone."
+                        else "Shows the Cast button and finds Chromecasts on your Wi-Fi. Off by default: with this off, SIDAmp never uses the network.",
+                        config.castingEnabled, onCasting
+                    )
+                    if (config.castingEnabled) {
+                        SectionLabel("TV screen")
+                        Text("What the TV shows while you cast. The title, artist and SID credit show on every screen except the screensaver.",
+                            fontSize = 13.sp, color = ModernText2, modifier = Modifier.padding(horizontal = 20.dp))
+                        org.sidamp.player.settings.TvScreen.entries.forEach { t ->
+                            RadioLine(t.label, t.detail, t == config.tvScreen) { onTvScreen(t) }
+                        }
+                        SwitchRow("Double-Size Screensaver", "The title card at twice the size.", config.screensaverDouble, onScreensaverDouble)
+                    }
+                }
+                "auto" -> {
+                    SectionLabel("Cover art")
+                    SegRow(
+                        "Cover", CarCover.entries, config.carCover, { it.label }, onCarCover,
+                        when (config.carCover) {
+                            CarCover.PICTURE -> "The song's picture."
+                            CarCover.TITLE_CARD -> "The .MUS title card, even when the song has a picture."
+                            CarCover.BOTH -> "The .MUS title card above the picture."
+                        }
+                    )
+                    SegRow(
+                        "No Picture", NoPictureCover.entries, config.noPictureCover, { it.label }, onNoPicture,
+                        "What a song without a picture shows. Applies from the next song."
+                    )
+                }
             }
-
-            SectionLabel("About")
-            NavRow("About SIDAmp", "Version ${appVersion()} · credits, thanks and source code", onClick = onOpenAbout)
         }
     }
 
-    if (picker != null) {
+    if (picker == "folders") {
         ModalBottomSheet(onDismissRequest = { picker = null }, containerColor = ModernPlayerBg) {
             Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
-                if (picker == "folders") {
-                    PickerTitle("Music folders", "Remove takes a folder out of SIDAmp. The files stay on your phone.")
-                    config.savedTreeUris.sorted().forEach { uri ->
-                        val count = tracks.count { it.id.startsWith(uri) }
-                        SourceLine(sourceName(uri), "$count song${if (count == 1) "" else "s"}") { onRemoveSource(uri, true) }
-                    }
-                    if (savedFiles.isNotEmpty()) {
-                        Text("Single files", color = ModernText3, fontSize = 13.sp, modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
-                        savedFiles.sorted().forEach { uri ->
-                            val count = tracks.count { it.id == uri || it.id.startsWith("$uri#") }
-                            SourceLine(sourceName(uri), "$count song${if (count == 1) "" else "s"}") { onRemoveSource(uri, false) }
-                        }
-                    }
-                    NavRow("Add a folder", "Pick another folder of songs", trailing = Icons.Default.Add) { picker = null; onAddFolder() }
-                } else if (picker == "tvscreen") {
-                    PickerTitle("TV screen", "What the TV shows while you cast. The title, artist and SID credit show on every screen except the screensaver (its title card carries its own).")
-                    org.sidamp.player.settings.TvScreen.entries.forEach { t ->
-                        RadioLine(t.label, t.detail, t == config.tvScreen) { onTvScreen(t); picker = null }
-                    }
-                } else if (picker == "gap") {
-                    PickerTitle("Song endings", "What happens after the last note, before the next song.")
-                    GapKillerMode.entries.forEach { m ->
-                        RadioLine(gapLabel(m), gapDetail(m), m == config.gapKillerMode) { onGapKiller(m); picker = null }
-                    }
-                } else {
-                    PickerTitle("Machine clock", "Sidplayer runs at 60 calls a second either way; this sets the SID's pitch.")
-                    ClockPreference.entries.forEach { c ->
-                        RadioLine(clockLabel(c), clockDetail(c), c == config.clockPreference) { onClock(c); picker = null }
+                PickerTitle("Music Folders", "Remove takes a folder out of SIDAmp. The files stay on your phone.")
+                config.savedTreeUris.sorted().forEach { uri ->
+                    val count = tracks.count { it.id.startsWith(uri) }
+                    SourceLine(sourceName(uri), "$count song${if (count == 1) "" else "s"}") { onRemoveSource(uri, true) }
+                }
+                if (savedFiles.isNotEmpty()) {
+                    Text("Single files", color = ModernText3, fontSize = 13.sp, modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
+                    savedFiles.sorted().forEach { uri ->
+                        val count = tracks.count { it.id == uri || it.id.startsWith("$uri#") }
+                        SourceLine(sourceName(uri), "$count song${if (count == 1) "" else "s"}") { onRemoveSource(uri, false) }
                     }
                 }
+                NavRow("Add a Folder", "Pick another folder of songs", trailing = Icons.Default.Add) { picker = null; onAddFolder() }
             }
         }
     }
+}
+
+/** A row of the main Settings list: an icon, the group's name and a line saying what's set. */
+@Composable
+private fun HubRow(icon: ImageVector, label: String, value: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(onClick = onClick).padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
+    ) {
+        Box(Modifier.size(40.dp).clip(rs(12.dp)).background(Color(0x14FFFFFF)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = C64Yellow, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, fontSize = 13.sp, color = ModernText2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = ModernText3, modifier = Modifier.size(20.dp))
+    }
+}
+
+private fun lyricStyleLabel(s: LyricStyle) = when (s) {
+    LyricStyle.HIGHLIGHT -> "Highlight"; LyricStyle.MARKERS -> "Markers"; LyricStyle.REVERSE -> "Reverse"; LyricStyle.LARGER -> "Larger"
+}
+
+private fun lyricStyleDetail(s: LyricStyle) = when (s) {
+    LyricStyle.HIGHLIGHT -> "The sung line in yellow; lines already sung dim"
+    LyricStyle.MARKERS -> "Yellow arrows either side of the sung line"
+    LyricStyle.REVERSE -> "The sung line on a yellow bar, C64 style"
+    LyricStyle.LARGER -> "The sung line bigger; lines already sung dim"
 }
 
 /** "primary:Music/CGSC/DC Star" -> "Music/CGSC/DC Star" (the folder or file as the phone names it). */
@@ -1234,23 +1274,24 @@ private fun SourceLine(name: String, detail: String, onRemove: () -> Unit) {
 }
 
 private fun clockLabel(c: ClockPreference) = when (c) {
-    ClockPreference.AUTO_NTSC -> "Auto: from the song, else NTSC"
-    ClockPreference.AUTO_PAL -> "Auto: from the song, else PAL"
-    ClockPreference.FORCE_NTSC -> "Always NTSC"
-    ClockPreference.FORCE_PAL -> "Always PAL"
+    ClockPreference.AUTO_NTSC -> "Auto, Else NTSC"
+    ClockPreference.AUTO_PAL -> "Auto, Else PAL"
+    ClockPreference.FORCE_NTSC -> "NTSC"
+    ClockPreference.FORCE_PAL -> "PAL"
 }
 
 private fun clockDetail(c: ClockPreference) = when (c) {
-    ClockPreference.AUTO_NTSC, ClockPreference.AUTO_PAL -> "Uses the song's PAL or NTSC flag when it has one."
-    ClockPreference.FORCE_NTSC -> "1.023 MHz, like an American C64."
-    ClockPreference.FORCE_PAL -> "0.985 MHz, like a European C64."
+    ClockPreference.AUTO_NTSC -> "From the song's PAL or NTSC flag; NTSC 1.023 MHz when it doesn't say"
+    ClockPreference.AUTO_PAL -> "From the song's PAL or NTSC flag; PAL 0.985 MHz when it doesn't say"
+    ClockPreference.FORCE_NTSC -> "Always 1,022,727 Hz, like an American C64"
+    ClockPreference.FORCE_PAL -> "Always 985,248 Hz, like a European C64"
 }
 
 private fun gapLabel(m: GapKillerMode) = when (m) {
-    GapKillerMode.SMART_STRICT -> "Strict gapless"
+    GapKillerMode.SMART_STRICT -> "Gapless"
     GapKillerMode.NATURAL_1S -> "Natural"
     GapKillerMode.RELAXED_2S -> "Relaxed"
-    GapKillerMode.OFF_FULL_HLT -> "Off"
+    GapKillerMode.OFF_FULL_HLT -> "Full Length"
 }
 
 private fun gapDetail(m: GapKillerMode) = when (m) {

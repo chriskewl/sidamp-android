@@ -81,12 +81,12 @@ enum class LyricStyle(val label: String) {
 /** The app's look: Modern (default) or Retro (C64 font, square corners, the C64 edition's PETSCII buttons). */
 /** What the TV shows while casting to the SIDAmp TV page (design canvas page "Casting"). */
 enum class TvScreen(val key: String, val label: String, val detail: String) {
-    ALBUM("album", "Album and title", "Cover, title, artist and the SID credit"),
+    ALBUM("album", "Album and Title", "Cover, title, artist and the SID credit"),
     PICTURE("picture", "Picture", "The whole picture, sharp; the cover for songs without one"),
-    PICTURE_LYRICS("piclyrics", "Picture and lyrics", "The picture with the words under it, Sidplayer style; the title card for songs without one"),
-    TITLE_CARD("card", "Title card", "The .MUS title card, large"),
-    CARD_LYRICS("cardlyrics", "Title card and lyrics", "The title card with the words underneath, in time"),
-    BIG_LYRICS("lyrics", "Big lyrics", "The words large, the sung line in your lyric style"),
+    PICTURE_LYRICS("piclyrics", "Picture and Lyrics", "The picture with the words under it, Sidplayer style; the title card for songs without one"),
+    TITLE_CARD("card", "Title Card", "The .MUS title card, large"),
+    CARD_LYRICS("cardlyrics", "Title Card and Lyrics", "The title card with the words underneath, in time"),
+    BIG_LYRICS("lyrics", "Big Lyrics", "The words large, the sung line in your lyric style"),
     SCREENSAVER("screensaver", "Screensaver", "Only the title card, jumping to a new spot")
 }
 
@@ -99,19 +99,19 @@ enum class AppTheme(val label: String) {
 /** The album art Android Auto and the lock screen get. */
 enum class CarCover(val label: String) {
     PICTURE("Picture"),
-    TITLE_CARD("Title card"),
+    TITLE_CARD("Title Card"),
     BOTH("Both")
 }
 
 /** What a song without a picture shows there. */
 enum class NoPictureCover(val label: String) {
-    C64_COVER("C64 cover"),
-    TITLE_CARD("Title card")
+    C64_COVER("C64 Cover"),
+    TITLE_CARD("Title Card")
 }
 
 enum class SongNameStyle(val label: String) {
     TITLE_CASE("Title Case"),
-    AS_WRITTEN("As written")
+    AS_WRITTEN("As Written")
 }
 
 data class SidAmpConfig(
