@@ -161,13 +161,14 @@ Use American spelling everywhere, on-screen text included.
   sound within 3 s. TV waiting screen: the C64 sprite bolt and "SIDAmp" in the C64 font.
 - TV page sizing (2026-12-13): Chris's Chromecast lays the page out at 1021x574 (devicePixelRatio 1.33), so C64
   images, C64-font text and the bolt are sized in whole *TV* pixels (`tvScale()`/`fitWhole()` in receiver.js), never
-  page pixels; otherwise lines run through the lettering. Screen step 1 (Album, Picture, Title card, Screensaver)
+  page pixels; otherwise lines run through the lettering. Another session it drew at 961x540 x1.33 = 720p, stretched 1.5x: then
+  scales must be even (`needsEven()`). C64-font reversed lyric spans are already reversed glyphs: color only, no background. Screen step 1 (Album, Picture, Title card, Screensaver)
   approved.
 - Step 2 (built 2026-12-13): lyrics on TV. The song message carries `lyricsUrl`: the page fetches the lines (`cast/LyricsJson.kt`) from
   the phone like the pictures (inline in the Cast message, the demo songs broke the TV connection); the cast
   loop sends `lyric` {index, at} when the FLG count changes, stamped with the stream second (PCM frames sent / rate),
   and again every ~5 s; the page applies it when its played frames reach `at`. Screens Title card and lyrics,
-  Big lyrics (TvScreen CARD_LYRICS/BIG_LYRICS); Picture shows the line before and the sung line in the picture's
+  Big lyrics (TvScreen CARD_LYRICS/BIG_LYRICS); Picture and lyrics (PICTURE_LYRICS; Picture itself stays plain) shows the line before and the sung line in the picture's
   bottom two text rows (C64 font, at the picture's scale). TV volume: the page's own gain (`volume` message)
   while on the SIDAmp page.
 
