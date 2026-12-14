@@ -613,7 +613,7 @@ internal fun SpeedControlStrip(tempoStep: Int, tempoPercent: Int, onTempoStep: (
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(rs(20.dp))
             .background(C64Card)
             .padding(horizontal = 4.dp)
     ) {
@@ -621,7 +621,7 @@ internal fun SpeedControlStrip(tempoStep: Int, tempoPercent: Int, onTempoStep: (
             Icon(Icons.Default.Remove, contentDescription = "Slower")
         }
         Text(
-            "SPEED $tempoPercent%",
+            "Speed $tempoPercent%",
             fontFamily = C64MonoFontFamily,
             fontSize = sz(13),
             color = if (tempoStep == org.sidamp.player.media.TEMPO_NORMAL) Color.White else C64Yellow,

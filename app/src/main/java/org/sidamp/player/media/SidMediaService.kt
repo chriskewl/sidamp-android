@@ -317,7 +317,7 @@ class SidMediaService : MediaLibraryService() {
             val items: List<MediaItem> = when (parentId) {
                 // The same four places as the phone's Library: All songs, Favorites, Folders, Disks.
                 ROOT_ID -> listOf(
-                    browsableFolder(TAB_ALL_SONGS, "All songs", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, childStyle = STYLE_LIST),
+                    browsableFolder(TAB_ALL_SONGS, "All Songs", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, childStyle = STYLE_LIST),
                     browsableFolder(TAB_FAVORITES, "Favorites", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS, childStyle = STYLE_LIST),
                     browsableFolder(TAB_FOLDERS, "Folders", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS, childStyle = STYLE_GRID),
                     browsableFolder(TAB_DISKS, "Disks", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS, childStyle = STYLE_GRID)

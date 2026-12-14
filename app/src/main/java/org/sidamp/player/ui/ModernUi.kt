@@ -177,7 +177,7 @@ enum class ArtView(val label: String) { PICTURE("Picture"), CARD("Card"), KEYS("
 /** The pull-up sheet's tabs. */
 enum class SheetTab(val label: String) { UP_NEXT("Up Next"), LYRICS("Lyrics"), INFO("Info") }
 
-private enum class LibraryFilter(val label: String) { ALL("All songs"), FAVORITES("Favorites"), FOLDERS("Folders"), DISKS("Disks") }
+private enum class LibraryFilter(val label: String) { ALL("All Songs"), FAVORITES("Favorites"), FOLDERS("Folders"), DISKS("Disks") }
 
 internal fun shownName(name: String, config: SidAmpConfig) =
     DisplayNames.show(name, config.songNameStyle == SongNameStyle.TITLE_CASE)
@@ -526,7 +526,7 @@ internal fun ModernLibraryScreen(
                                 Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, tint = ModernText2, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                             }
-                            Text(if (sortAz) "A to Z" else "Folder order", color = ModernText2, fontSize = sz(13), fontWeight = FontWeight.SemiBold)
+                            Text(if (sortAz) "A to Z" else "Folder Order", color = ModernText2, fontSize = sz(13), fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.weight(1f))
                         ModernChipButton(Icons.Default.Shuffle, "Shuffle", onClick = onShuffleAll)
@@ -823,7 +823,7 @@ internal fun ModernNowPlaying(
             Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                 RetroStatusBox(
                     listOfNotNull(
-                        if (config.sidModel == SidModel.MOS_6581) "6581" else "8580", "$parts SID", "SPEED $tempoPercent%"
+                        if (config.sidModel == SidModel.MOS_6581) "6581" else "8580", "$parts SID", "Speed $tempoPercent%"
                     )
                 ) { showSpeed = !showSpeed }
             }
