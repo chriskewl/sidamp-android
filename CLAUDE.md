@@ -131,6 +131,7 @@ Use American spelling everywhere, on-screen text included.
   leaves the home network. Settings > Casting "Cast to TVs and speakers" is off by default (no Cast button, no
   network use while off); INTERNET permission arrives with this feature.
 - Phone: Cast button top right of Now Playing; device sheet; yellow "Playing on <TV>" bar; tap Cast again for
+  (Stop casting: the player restarts its phone loop when it should be playing, stepping back `CAST_BEHIND_MS` 1.4 s.)
   TV screen, TV volume, Stop casting (back to the phone at the same spot), Switch device.
 - Step 1: Google's Default Media Receiver (album and title). Step 2: a custom SIDAmp receiver page (Chris pays
   the $5 registration; hosted on GitHub Pages) with TV screens: Album and title (default), Picture, Title card

@@ -43,6 +43,8 @@ import kotlinx.coroutines.delay
 private const val STOP_WAIT_MS = 500L
 /** While casting, render this far ahead of the clock so the TV's buffer never runs dry. */
 private const val CAST_LEAD_US = 1_000_000L
+/** About how far the TV plays behind the phone while casting to the SIDAmp page (lead + the page's buffer). */
+private const val CAST_BEHIND_MS = 1_400L
 /** The TV gets this long to open the stream before casting gives up with a message. */
 private const val LISTENER_TIMEOUT_MS = 12_000L
 
@@ -189,9 +191,18 @@ class SidAudioPlayer(
                     wasCasting = casting
                     castPaused = false // a new cast (or none): nothing on a TV is paused for us
                     mainHandler.post {
-                        if (renderJob?.isActive == true) {
+                        // The cast loop ends by itself when the TV goes, so go by whether we should be playing,
+                        // not by whether a loop still runs (it may already have stopped).
+                        if (playWhenReadyFlag || renderJob?.isActive == true) {
                             stopAudioLoop()
-                            startAudioLoop()
+                            if (!casting) {
+                                // Back on the phone: the phone rendered about 1.4 s ahead of what the TV played
+                                // (our lead plus the page's buffer), so pick up where the TV was.
+                                val back = (CAST_BEHIND_MS * mixer.tempoMultiplier).toLong()
+                                mixer.seekToMs((mixer.currentPositionMs() - back).coerceAtLeast(0L))
+                            }
+                            if (playWhenReadyFlag) startAudioLoop()
+                            invalidateState()
                         }
                     }
                 }
