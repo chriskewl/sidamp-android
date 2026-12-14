@@ -255,19 +255,21 @@ private fun RoundIconButton(
 
 @Composable
 private fun ModernChipButton(icon: ImageVector?, text: String, highlight: Boolean = false, onClick: (() -> Unit)?) {
+    val retro = LocalUiStyle.current.retro
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
-            .height(36.dp)
+            .height(if (retro) 44.dp else 36.dp)
             .clip(rs(18.dp))
-            .background(ModernChip)
+            // Retro: the word alone (yellow when on), like the mockup, so it takes less room.
+            .then(if (retro) Modifier else Modifier.background(ModernChip))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = if (retro) 4.dp else 14.dp)
     ) {
         // Retro: text only (Material icons are not PETSCII).
         if (icon != null && !LocalUiStyle.current.retro) Icon(icon, contentDescription = null, tint = if (highlight) C64Yellow else Color.White, modifier = Modifier.size(18.dp))
-        Text(text, color = if (highlight) C64Yellow else Color.White, fontSize = sz(13), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Text(text, color = if (highlight) C64Yellow else if (retro) ModernText2 else Color.White, fontSize = sz(13), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -983,7 +985,7 @@ internal fun PlayerSheet(
                 SheetTab.UP_NEXT -> {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 6.dp)) {
                         if (LocalUiStyle.current.retro) {
-                            Text("From: All Songs", fontSize = sz(14), color = ModernText2, modifier = Modifier.weight(1f))
+                            Text("From: All Songs", fontSize = sz(14), color = ModernText2, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
                         } else Column(Modifier.weight(1f)) {
                             Text("PLAYING FROM", fontSize = sz(12), color = ModernText3, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
                             Text("Library · All Songs", fontSize = sz(15), fontWeight = FontWeight.SemiBold)
