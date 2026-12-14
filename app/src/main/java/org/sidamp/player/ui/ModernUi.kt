@@ -1119,7 +1119,11 @@ internal fun ModernSettingsScreen(
                     SectionLabel("Names")
                     SegRow(
                         "Song Names", SongNameStyle.entries, config.songNameStyle, { it.label }, onSongNames,
-                        "Names in capitals are shown as \"Runnin' Down a Dream\". Files and title cards are never changed."
+                        // The example follows the choice.
+                        if (config.songNameStyle == SongNameStyle.AS_WRITTEN)
+                            "Names are shown as the file has them, so capitals stay: \"RUNNIN' DOWN A DREAM\". Files and title cards are never changed."
+                        else
+                            "Names in capitals are shown as \"Runnin' Down a Dream\". Files and title cards are never changed."
                     )
                 }
                 "sound" -> {
