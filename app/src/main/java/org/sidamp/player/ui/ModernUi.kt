@@ -1077,9 +1077,13 @@ internal fun ModernSettingsScreen(
         "casting" -> "Casting"; "auto" -> "Android Auto and Lock Screen"; else -> "Settings"
     }
     Column(Modifier.fillMaxSize().background(ModernBg).statusBarsPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(60.dp).padding(start = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 60.dp).padding(start = 4.dp, end = 16.dp)) {
             RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = { if (page != null) page = null else onBack() })
-            if (LocalUiStyle.current.retro) Text(title, color = Color.Black, maxLines = 1, modifier = Modifier.background(Color.White).padding(horizontal = 8.dp))
+            // Retro: 14 like all Retro text; a long title wraps to a second line instead of running off.
+            if (LocalUiStyle.current.retro) Text(
+                title, color = Color.Black, fontSize = RETRO_TEXT, lineHeight = 18.sp, maxLines = 2,
+                modifier = Modifier.background(Color.White).padding(horizontal = 8.dp, vertical = 2.dp)
+            )
             else Text(title, fontSize = sz(20), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp)) {
@@ -1193,18 +1197,34 @@ internal fun ModernSettingsScreen(
                     }
                 }
                 "auto" -> {
-                    SectionLabel("Cover Art")
-                    SegRow(
-                        "Cover", CarCover.entries, config.carCover, { it.label }, onCarCover,
-                        when (config.carCover) {
-                            CarCover.PICTURE -> "The song's picture."
-                            CarCover.TITLE_CARD -> "The .MUS title card, even when the song has a picture."
-                            CarCover.BOTH -> "The .MUS title card above the picture."
-                        }
-                    )
-                    SegRow(
-                        "No Picture", NoPictureCover.entries, config.noPictureCover, { it.label }, onNoPicture,
-                        "What a song without a picture shows. Applies from the next song."
+                    // Radios: three choices don't fit on one line (Chris, 2026-12-14).
+                    SectionLabel("Cover")
+                    CarCover.entries.forEach { c ->
+                        RadioLine(
+                            c.label,
+                            when (c) {
+                                CarCover.PICTURE -> "The song's picture."
+                                CarCover.TITLE_CARD -> "The .MUS title card, even when the song has a picture."
+                                CarCover.BOTH -> "The .MUS title card above the picture."
+                            },
+                            c == config.carCover
+                        ) { onCarCover(c) }
+                    }
+                    SectionLabel("No Picture")
+                    NoPictureCover.entries.forEach { c ->
+                        RadioLine(
+                            c.label,
+                            when (c) {
+                                NoPictureCover.C64_COVER -> "The C64 cover with the song's name."
+                                NoPictureCover.TITLE_CARD -> "The .MUS title card."
+                            },
+                            c == config.noPictureCover
+                        ) { onNoPicture(c) }
+                    }
+                    Text(
+                        "What a song without a picture shows. Applies from the next song.",
+                        fontSize = sz(13), color = if (LocalUiStyle.current.retro) RetroGrey else ModernText2,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                     )
                 }
             }

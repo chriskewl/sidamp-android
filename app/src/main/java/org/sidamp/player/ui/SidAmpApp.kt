@@ -173,7 +173,8 @@ fun SidAmpApp(
     // White is the default text color everywhere (otherwise Text with no color falls back to black).
     CompositionLocalProvider(LocalUiStyle provides UiStyle(retro), LocalContentColor provides Color.White) {
         if (retro) {
-            ProvideTextStyle(LocalTextStyle.current.copy(fontFamily = C64MonoFontFamily, fontSynthesis = FontSynthesis.None)) {
+            // Retro: every Text without a size of its own is 14 too (the default was Material's 16).
+            ProvideTextStyle(LocalTextStyle.current.copy(fontFamily = C64MonoFontFamily, fontSynthesis = FontSynthesis.None, fontSize = RETRO_TEXT, lineHeight = 18.sp)) {
                 SidAmpAppContent(repository, controller, onPickFolder, onPickFile)
             }
         } else {
