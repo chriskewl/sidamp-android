@@ -649,6 +649,9 @@ class SidAudioPlayer(
 
     private fun startAudioLoop() {
         if (renderJob?.isActive == true) return
+        // A song is loading: its load starts the loop when ready. Starting now would play the old
+        // song still in the mixer for a moment (the "blurp" when Play follows a pick or Shuffle).
+        if (playbackStateFlag == Player.STATE_BUFFERING) return
         val previous = stoppingJob
         renderJob = scope.launch(Dispatchers.Default) {
             // Only one AudioTrack at a time: let a stopping loop finish before opening a new one.

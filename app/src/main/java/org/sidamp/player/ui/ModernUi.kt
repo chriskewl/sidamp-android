@@ -241,6 +241,30 @@ internal fun ModernWordmark(fontSizeSp: Int) {
 }
 
 @Composable
+private fun AddMenu(expanded: Boolean, onDismiss: () -> Unit, onAddFolder: () -> Unit, onAddFile: () -> Unit) {
+    val retro = LocalUiStyle.current.retro
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(text = { Text("Add a Music Folder") }, leadingIcon = if (retro) null else ({ Icon(Icons.Default.Folder, null) }),
+            onClick = { onDismiss(); onAddFolder() })
+        DropdownMenuItem(text = { Text("Add a File (.SAX, .MUS, Disk Image)") }, leadingIcon = if (retro) null else ({ Icon(Icons.Default.Save, null) }),
+            onClick = { onDismiss(); onAddFile() })
+    }
+}
+
+/** A Retro key label: the key in a cyan box, then its word (the C64 edition's style). */
+@Composable
+private fun RetroKey(key: String, label: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp)
+    ) {
+        Text(key, color = Color.Black, modifier = Modifier.background(C64Cyan).padding(horizontal = 4.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = C64LightGrey)
+    }
+}
+
+@Composable
 private fun RoundIconButton(
     icon: ImageVector,
     label: String,
@@ -438,18 +462,32 @@ internal fun ModernLibraryScreen(
                 Spacer(Modifier.width(8.dp))
                 ModernWordmark(21)
                 Spacer(Modifier.weight(1f))
-                RoundIconButton(Icons.Default.Search, "Search") { searching = true }
-                Box {
-                    RoundIconButton(Icons.Default.Add, "Add songs") { addMenu = true }
-                    DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
-                        DropdownMenuItem(text = { Text("Add a music folder") }, leadingIcon = { Icon(Icons.Default.Folder, null) },
-                            onClick = { addMenu = false; onAddFolder() })
-                        DropdownMenuItem(text = { Text("Add a file (.SAX, .MUS, disk image)") }, leadingIcon = { Icon(Icons.Default.Save, null) },
-                            onClick = { addMenu = false; onAddFile() })
+                if (!LocalUiStyle.current.retro) {
+                    RoundIconButton(Icons.Default.Search, "Search") { searching = true }
+                    Box {
+                        RoundIconButton(Icons.Default.Add, "Add songs") { addMenu = true }
+                        AddMenu(addMenu, { addMenu = false }, onAddFolder, onAddFile)
                     }
+                    RoundIconButton(Icons.Default.Settings, "Settings", onClick = onOpenSettings)
                 }
-                RoundIconButton(Icons.Default.Settings, "Settings", onClick = onOpenSettings)
             }
+        }
+        // Retro: Find, Add and Settings as C64 keys on their own row between gray rules (as on the canvas).
+        if (LocalUiStyle.current.retro && !searching) {
+            Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(4.dp).background(RetroGrey))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+            ) {
+                RetroKey("F", "Find") { searching = true }
+                Box {
+                    RetroKey("+", "Add") { addMenu = true }
+                    AddMenu(addMenu, { addMenu = false }, onAddFolder, onAddFile)
+                }
+                RetroKey("S", "Settings", onClick = onOpenSettings)
+            }
+            Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(4.dp).background(RetroGrey))
         }
         // While the folders are rescanned (at start, on coming back, or from Settings): say so.
         val scanning by repository.scanning.collectAsState()
