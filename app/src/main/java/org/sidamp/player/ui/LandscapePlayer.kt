@@ -196,7 +196,7 @@ internal fun LandscapePlayer(
             val mode = modeAt(page)
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 when {
-                    details == null -> Text("READY.", fontFamily = C64MonoFontFamily, fontSize = 20.sp, color = C64LightBlue)
+                    details == null -> Text("READY.", fontFamily = C64MonoFontFamily, fontSize = sz(20), color = C64LightBlue)
                     mode == LandscapeMode.PICTURE -> PictureMode(track, details, positionMs, durationMs, titleCase)
                     mode == LandscapeMode.TITLE_CARD -> TitleCardMode(track, details)
                     mode == LandscapeMode.LYRICS -> LyricsMode(details, liveLyricIndex, lyricFontMode, lyricColorMode, lyricStyle)
@@ -286,8 +286,8 @@ private fun ControlOverlay(
             modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 28.dp, end = 16.dp, top = 18.dp)
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (artist.isNotBlank()) Text(artist, fontSize = 15.sp, color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, fontSize = sz(22), fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (artist.isNotBlank()) Text(artist, fontSize = sz(15), color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // Speed and favorite, as on Now Playing (testers missed them here).
             SpeedControlStrip(tempoStep, tempoPercent) { onAny(); onTempoStep(it) }
@@ -351,14 +351,14 @@ private fun ControlOverlay(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 28.dp, vertical = 12.dp)
         ) {
             val total = if (durationMs > 0) durationMs else maxOf(positionMs, 1000L)
-            Text(formatTime(positionMs), fontSize = 12.sp, color = ModernText2)
+            Text(formatTime(positionMs), fontSize = sz(12), color = ModernText2)
             Slider(
                 value = (positionMs.toFloat() / total).coerceIn(0f, 1f),
                 onValueChange = { onAny(); onSeek((it * total).toLong()) },
                 colors = SliderDefaults.colors(thumbColor = C64Yellow, activeTrackColor = C64Yellow, inactiveTrackColor = ModernTrack),
                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
             )
-            Text(if (durationMs > 0) formatTime(durationMs) else "—", fontSize = 12.sp, color = ModernText2)
+            Text(if (durationMs > 0) formatTime(durationMs) else "—", fontSize = sz(12), color = ModernText2)
         }
     }
 }
@@ -394,18 +394,18 @@ private fun PictureMode(track: PlayableTrack?, details: ActiveSongDetails, posit
         )
         Spacer(Modifier.width(44.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = sz(32), lineHeight = lh(38), fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (artist.isNotBlank()) {
-                Text(artist, fontSize = 19.sp, color = ModernText2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                Text(artist, fontSize = sz(19), color = ModernText2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
             }
-            Text(meta.joinToString("\n"), fontSize = 14.sp, lineHeight = 21.sp, color = ModernText3, modifier = Modifier.padding(top = 14.dp))
+            Text(meta.joinToString("\n"), fontSize = sz(14), lineHeight = lh(21), color = ModernText3, modifier = Modifier.padding(top = 14.dp))
             val frac = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
             Box(Modifier.padding(top = 26.dp).fillMaxWidth(0.8f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(ModernTrack)) {
                 Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(C64Yellow))
             }
             Row(Modifier.fillMaxWidth(0.8f).padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(formatTime(positionMs), fontSize = 12.sp, color = ModernText2)
-                Text(if (durationMs > 0) formatTime(durationMs) else "—", fontSize = 12.sp, color = ModernText2)
+                Text(formatTime(positionMs), fontSize = sz(12), color = ModernText2)
+                Text(if (durationMs > 0) formatTime(durationMs) else "—", fontSize = sz(12), color = ModernText2)
             }
         }
     }
@@ -528,11 +528,11 @@ internal fun KeyboardMode(
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (portrait) 18.dp else 12.dp)) {
             if (!portrait) Text(
                 "$title  ·  ${timeText(positionMs, durationMs)}",
-                fontFamily = C64MonoFontFamily, fontSize = 13.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis
+                fontFamily = C64MonoFontFamily, fontSize = sz(13), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             sides.forEach { (label, sideVoices) ->
                 Column(Modifier.fillMaxWidth()) {
-                    Text(label, fontFamily = C64MonoFontFamily, fontSize = 11.sp, color = InfoLabel)
+                    Text(label, fontFamily = C64MonoFontFamily, fontSize = sz(11), color = InfoLabel)
                     Spacer(Modifier.height(6.dp))
                     PianoKeys(sideVoices, colorOf, Modifier.fillMaxWidth().height(kbHeight))
                     Spacer(Modifier.height(6.dp))
@@ -549,7 +549,7 @@ internal fun KeyboardMode(
                                 Text(
                                     (if (byPart) "P${partOf(v)} " else "V${v.voiceNumber} ") +
                                         if (v.gateOn && v.semitone >= 0) noteName(v.semitone) else "---",
-                                    fontFamily = C64MonoFontFamily, fontSize = 11.sp, maxLines = 1, softWrap = false,
+                                    fontFamily = C64MonoFontFamily, fontSize = sz(11), maxLines = 1, softWrap = false,
                                     color = if (v.gateOn) C64LightGrey else InfoLabel
                                 )
                             }

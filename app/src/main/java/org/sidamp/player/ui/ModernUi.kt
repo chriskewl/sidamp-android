@@ -226,7 +226,7 @@ internal fun ModernWordmark(fontSizeSp: Int) {
                 withStyle(SpanStyle(color = C64Yellow)) { append("Amp") }
             },
             fontFamily = C64MonoFontFamily,
-            fontSize = (fontSizeSp - 3).sp
+            fontSize = RETRO_TEXT
         )
         return
     }
@@ -266,7 +266,7 @@ private fun ModernChipButton(icon: ImageVector?, text: String, highlight: Boolea
             .padding(horizontal = 14.dp)
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = if (highlight) C64Yellow else Color.White, modifier = Modifier.size(18.dp))
-        Text(text, color = if (highlight) C64Yellow else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = if (highlight) C64Yellow else Color.White, fontSize = sz(13), fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -290,7 +290,7 @@ private fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, o
                     .background(if (on) Color.White else Color.Transparent)
                     .clickable(role = Role.RadioButton) { onSelect(opt) }
             ) {
-                Text(label(opt), color = if (on) Color.Black else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(label(opt), color = if (on) Color.Black else Color.White, fontSize = sz(14), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -344,7 +344,7 @@ private fun TrackRow(
             Text(
                 shownName(track.title, config),
                 color = if (current) C64Yellow else Color.White,
-                fontSize = 15.sp,
+                fontSize = sz(15),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -353,7 +353,7 @@ private fun TrackRow(
                 append(shownName(track.artist, config).ifBlank { track.folderLabel.substringAfterLast('/') })
                 if (track.isSax && track.durationMs > 0) append(" · ").append(formatTime(track.durationMs))
             }
-            Text(meta, color = ModernText2, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(meta, color = ModernText2, fontSize = sz(13), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         trailing()
     }
@@ -456,7 +456,7 @@ internal fun ModernLibraryScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)
             ) {
                 val found by repository.scanFound.collectAsState()
-                Text(if (found > 0) "Updating library… $found songs" else "Updating library…", color = ModernText3, fontSize = 13.sp)
+                Text(if (found > 0) "Updating library… $found songs" else "Updating library…", color = ModernText3, fontSize = sz(13))
                 Spacer(Modifier.width(12.dp))
                 LinearProgressIndicator(
                     color = C64Yellow, trackColor = ModernTrack,
@@ -481,7 +481,7 @@ internal fun ModernLibraryScreen(
                         .clickable(role = Role.Tab) { filter = f; album = null }
                         .padding(horizontal = 16.dp)
                 ) {
-                    Text(f.label, color = if (on) Color.Black else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(f.label, color = if (on) Color.Black else Color.White, fontSize = sz(14), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -508,7 +508,7 @@ internal fun ModernLibraryScreen(
                     if (album != null) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
                             RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back to ${filter.label}") { album = null }
-                            Text(album!!.substringAfterLast('/'), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(album!!.substringAfterLast('/'), fontSize = sz(18), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     Row(
@@ -521,7 +521,7 @@ internal fun ModernLibraryScreen(
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, tint = ModernText2, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (sortAz) "A to Z" else "Folder order", color = ModernText2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (sortAz) "A to Z" else "Folder order", color = ModernText2, fontSize = sz(13), fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.weight(1f))
                         ModernChipButton(Icons.Default.Shuffle, "Shuffle all", onClick = onShuffleAll)
@@ -560,7 +560,7 @@ internal fun ModernLibraryScreen(
 @Composable
 private fun EmptyNote(text: String) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = ModernText2, fontSize = 15.sp)
+        Text(text, color = ModernText2, fontSize = sz(15))
     }
 }
 
@@ -579,10 +579,10 @@ private fun AlbumTile(repository: SongRepository, name: String, songs: List<Play
                 }
             }
         }
-        Text(name.substringAfterLast('/'), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name.substringAfterLast('/'), fontSize = sz(15), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             (if (isDisk) "Disk image · " else "") + if (songs.size == 1) "1 song" else "${songs.size} songs",
-            fontSize = 13.sp, color = ModernText2
+            fontSize = sz(13), color = ModernText2
         )
     }
 }
@@ -616,8 +616,8 @@ private fun MiniPlayer(
             TrackThumb(repository, track, 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(shownName(track.title, config), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(shownName(track.artist, config), fontSize = 12.sp, color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(shownName(track.title, config), color = Color.White, fontSize = sz(14), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(shownName(track.artist, config), fontSize = sz(12), color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             RoundIconButton(Icons.Default.SkipPrevious, "Previous", onClick = onPrev)
             RoundIconButton(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Pause" else "Play", onClick = onPlayPause)
@@ -737,7 +737,7 @@ internal fun ModernNowPlaying(
                             .background(if (on) Color.White else Color.Transparent)
                             .clickable(role = Role.Tab) { onArtView(v) }
                             .padding(horizontal = 14.dp)
-                    ) { Text(v.label, color = if (on) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                    ) { Text(v.label, color = if (on) Color.Black else Color.White, fontSize = sz(13), fontWeight = FontWeight.SemiBold) }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -791,15 +791,15 @@ internal fun ModernNowPlaying(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 14.dp)) {
             Column(Modifier.weight(1f).clickable(role = Role.Button) { onOpenSheet(SheetTab.INFO) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(title, color = Color.White, fontSize = sz(22), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Song info", tint = Color.White, modifier = Modifier.size(22.dp))
                 }
-                if (artist.isNotBlank()) Text(artist, fontSize = 15.sp, color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (artist.isNotBlank()) Text(artist, fontSize = sz(15), color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // The SID arranger, always credited: they made this rendition.
                 val credit = details?.let { d ->
                     listOfNotNull(SongCredits.arranger(d)?.let { "SID by $it" }, SongCredits.sidDate(d)).joinToString(" · ")
                 }.orEmpty()
-                if (credit.isNotEmpty()) Text(credit, fontSize = 14.sp, color = C64Yellow, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (credit.isNotEmpty()) Text(credit, fontSize = sz(14), color = C64Yellow, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             RoundIconButton(
                 if (isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
@@ -842,8 +842,8 @@ internal fun ModernNowPlaying(
             modifier = Modifier.padding(horizontal = 18.dp)
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatTime(positionMs), fontSize = 12.sp, color = ModernText2)
-            Text(if (durationMs > 0) formatTime(durationMs) else "—", fontSize = 12.sp, color = ModernText2)
+            Text(formatTime(positionMs), fontSize = sz(12), color = ModernText2)
+            Text(if (durationMs > 0) formatTime(durationMs) else "—", fontSize = sz(12), color = ModernText2)
         }
 
         // Controls (Retro: the C64 edition's PETSCII buttons, in its order)
@@ -898,7 +898,7 @@ internal fun ModernNowPlaying(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.weight(1f).height(48.dp).clickable(role = Role.Tab) { onOpenSheet(tab) }
                     ) {
-                        Text(tab.label.uppercase(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp)
+                        Text(tab.label.uppercase(), fontSize = sz(14), fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp)
                     }
                 }
             }
@@ -947,12 +947,15 @@ internal fun PlayerSheet(
                         TrackThumb(repository, currentTrack, 44.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(shownName(currentTrack.title, config), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(shownName(currentTrack.artist, config), fontSize = 13.sp, color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(shownName(currentTrack.title, config), color = Color.White, fontSize = sz(15), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(shownName(currentTrack.artist, config), fontSize = sz(13), color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        RoundIconButton(Icons.Default.SkipPrevious, "Previous", onClick = onPrev)
-                        RoundIconButton(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Pause" else "Play", onClick = onPlayPause)
-                        RoundIconButton(Icons.Default.SkipNext, "Next", onClick = onNext)
+                        // Retro: no buttons here; Now Playing has them (Chris, 2026-12-13).
+                        if (!LocalUiStyle.current.retro) {
+                            RoundIconButton(Icons.Default.SkipPrevious, "Previous", onClick = onPrev)
+                            RoundIconButton(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Pause" else "Play", onClick = onPlayPause)
+                            RoundIconButton(Icons.Default.SkipNext, "Next", onClick = onNext)
+                        }
                     }
                 }
                 Row(Modifier.fillMaxWidth()) {
@@ -965,7 +968,7 @@ internal fun PlayerSheet(
                                 .height(48.dp)
                                 .clickable(role = Role.Tab) { tab = t }
                         ) {
-                            Text(t.label.uppercase(), color = if (on) Color.White else ModernText3, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(t.label.uppercase(), color = if (on) Color.White else ModernText3, fontSize = sz(14), fontWeight = FontWeight.SemiBold)
                             if (on) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(C64Yellow))
                         }
                     }
@@ -975,8 +978,8 @@ internal fun PlayerSheet(
                 SheetTab.UP_NEXT -> {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 6.dp)) {
                         Column(Modifier.weight(1f)) {
-                            Text("PLAYING FROM", fontSize = 12.sp, color = ModernText3, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
-                            Text("Library · All songs", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text("PLAYING FROM", fontSize = sz(12), color = ModernText3, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
+                            Text("Library · All songs", fontSize = sz(15), fontWeight = FontWeight.SemiBold)
                         }
                         ModernChipButton(Icons.Default.Shuffle, if (shuffleOn) "Shuffle on" else "Shuffle", highlight = shuffleOn, onClick = onShuffle)
                     }
@@ -993,7 +996,8 @@ internal fun PlayerSheet(
                     }
                 }
                 SheetTab.LYRICS -> {
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 16.dp), horizontalArrangement = Arrangement.End) {
+                    // Retro has no Modern / C64 switch here: Retro is the C64 look (Chris, 2026-12-13).
+                    if (!LocalUiStyle.current.retro) Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 16.dp), horizontalArrangement = Arrangement.End) {
                         Segmented(
                             options = listOf(LyricFontMode.MODERN, LyricFontMode.C64),
                             selected = config.lyricFontMode,
@@ -1007,7 +1011,7 @@ internal fun PlayerSheet(
                         LyricsList(details, liveLyricIndex, config.lyricFontMode, config.lyricColorMode, config.lyricStyle)
                     }
                     details?.saxSong?.tags?.get("SY")?.let {
-                        Text("Lyrics synced by ${shownName(it, config)}", fontSize = 12.sp, color = ModernText3, modifier = Modifier.padding(start = 24.dp, bottom = 16.dp))
+                        Text("Lyrics synced by ${shownName(it, config)}", fontSize = sz(12), color = ModernText3, modifier = Modifier.padding(start = 24.dp, bottom = 16.dp))
                     }
                 }
                 SheetTab.INFO -> Box(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -1017,6 +1021,9 @@ internal fun PlayerSheet(
         }
     }
 }
+
+/** The C64's medium gray (color 12), for Retro descriptions and rules. */
+private val RetroGrey = Color(0xFF7B7B7B)
 
 // ---------------------------------------------------------------- Settings
 
@@ -1063,7 +1070,8 @@ internal fun ModernSettingsScreen(
     Column(Modifier.fillMaxSize().background(ModernBg).statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(60.dp).padding(start = 4.dp)) {
             RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = { if (page != null) page = null else onBack() })
-            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (LocalUiStyle.current.retro) Text(title, color = Color.Black, maxLines = 1, modifier = Modifier.background(Color.White).padding(horizontal = 8.dp))
+            else Text(title, fontSize = sz(20), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp)) {
             when (page) {
@@ -1083,7 +1091,7 @@ internal fun ModernSettingsScreen(
                     HubRow(Icons.Default.Info, "About SIDAmp", "Version ${appVersion()} · credits, thanks and source code", onClick = onOpenAbout)
                 }
                 "library" -> {
-                    SectionLabel("Your songs")
+                    SectionLabel("Your Songs")
                     NavRow("Music Folders", folderSummary,
                         onClick = { if (config.savedTreeUris.isEmpty() && savedFiles.isEmpty()) onAddFolder() else picker = "folders" })
                     NavRow(
@@ -1109,32 +1117,32 @@ internal fun ModernSettingsScreen(
                         if (config.sidModel == SidModel.MOS_8580) "8580 (C64C, C128D): crisp filter, clean headroom."
                         else "6581 (original C64): warmer filter with grit."
                     )
-                    SectionLabel("Machine clock")
+                    SectionLabel("Machine Clock")
                     Text("Sidplayer runs at 60 calls a second either way; this sets the SID's pitch.",
-                        fontSize = 13.sp, color = ModernText2, modifier = Modifier.padding(horizontal = 20.dp))
+                        fontSize = sz(13), color = ModernText2, modifier = Modifier.padding(horizontal = 20.dp))
                     ClockPreference.entries.forEach { c ->
                         RadioLine(clockLabel(c), clockDetail(c), c == config.clockPreference) { onClock(c) }
                     }
-                    SectionLabel("Level and stereo")
+                    SectionLabel("Level and Stereo")
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                        Row { Text("Volume", fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Text("${config.masterVolume}%", color = ModernText2) }
+                        Row { Text("Volume", fontSize = sz(16), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Text("${config.masterVolume}%", color = ModernText2) }
                         Slider(
                             value = config.masterVolume.toFloat(), onValueChange = { onVolume(it.toInt()) },
                             valueRange = 0f..100f, steps = 19,
                             colors = SliderDefaults.colors(thumbColor = C64Yellow, activeTrackColor = C64Yellow, inactiveTrackColor = ModernTrack)
                         )
-                        Text("SIDAmp's own level, apart from the phone's volume: match SID songs to your other music.", fontSize = 12.sp, color = ModernText3)
+                        Text("SIDAmp's own level, apart from the phone's volume: match SID songs to your other music.", fontSize = sz(12), color = ModernText3)
                     }
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                        Row { Text("Stereo Width", fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Text("${(config.stereoSeparation * 100).toInt()}%", color = ModernText2) }
+                        Row { Text("Stereo Width", fontSize = sz(16), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Text("${(config.stereoSeparation * 100).toInt()}%", color = ModernText2) }
                         Slider(
                             value = config.stereoSeparation, onValueChange = onStereo,
                             colors = SliderDefaults.colors(thumbColor = C64Yellow, activeTrackColor = C64Yellow, inactiveTrackColor = ModernTrack)
                         )
-                        Row { Text("Mono", fontSize = 12.sp, color = ModernText3, modifier = Modifier.weight(1f)); Text("Full", fontSize = 12.sp, color = ModernText3) }
+                        Row { Text("Mono", fontSize = sz(12), color = ModernText3, modifier = Modifier.weight(1f)); Text("Full", fontSize = sz(12), color = ModernText3) }
                     }
                     SwitchRow("Mono Songs on Both SIDs", "A one-SID song plays through both speakers.", config.monoMirrorSecondSid, onMonoMirror)
-                    SectionLabel("Song endings")
+                    SectionLabel("Song Endings")
                     GapKillerMode.entries.forEach { m ->
                         RadioLine(gapLabel(m), gapDetail(m), m == config.gapKillerMode) { onGapKiller(m) }
                     }
@@ -1150,11 +1158,11 @@ internal fun ModernSettingsScreen(
                     SegRow("Font", listOf(LyricFontMode.MODERN, LyricFontMode.C64), config.lyricFontMode, { if (it == LyricFontMode.C64) "C64" else "Modern" }, onLyricFont)
                     SegRow("Colors", listOf(LyricColorMode.MONOCHROME_WHITE, LyricColorMode.ORIGINAL_C64), config.lyricColorMode,
                         { if (it == LyricColorMode.ORIGINAL_C64) "C64 Colors" else "White" }, onLyricColor)
-                    SectionLabel("Current line")
+                    SectionLabel("Current Line")
                     LyricStyle.entries.forEach { st ->
                         RadioLine(lyricStyleLabel(st), lyricStyleDetail(st), st == config.lyricStyle) { onLyricStyle(st) }
                     }
-                    Text("Lyrics on the TV follow these too.", fontSize = 13.sp, color = ModernText3,
+                    Text("Lyrics on the TV follow these too.", fontSize = sz(13), color = ModernText3,
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp))
                 }
                 "casting" -> {
@@ -1166,9 +1174,9 @@ internal fun ModernSettingsScreen(
                         config.castingEnabled, onCasting
                     )
                     if (config.castingEnabled) {
-                        SectionLabel("TV screen")
+                        SectionLabel("TV Screen")
                         Text("What the TV shows while you cast. The title, artist and SID credit show on every screen except the screensaver.",
-                            fontSize = 13.sp, color = ModernText2, modifier = Modifier.padding(horizontal = 20.dp))
+                            fontSize = sz(13), color = ModernText2, modifier = Modifier.padding(horizontal = 20.dp))
                         org.sidamp.player.settings.TvScreen.entries.forEach { t ->
                             RadioLine(t.label, t.detail, t == config.tvScreen) { onTvScreen(t) }
                         }
@@ -1176,7 +1184,7 @@ internal fun ModernSettingsScreen(
                     }
                 }
                 "auto" -> {
-                    SectionLabel("Cover art")
+                    SectionLabel("Cover Art")
                     SegRow(
                         "Cover", CarCover.entries, config.carCover, { it.label }, onCarCover,
                         when (config.carCover) {
@@ -1203,7 +1211,7 @@ internal fun ModernSettingsScreen(
                     SourceLine(sourceName(uri), "$count song${if (count == 1) "" else "s"}") { onRemoveSource(uri, true) }
                 }
                 if (savedFiles.isNotEmpty()) {
-                    Text("Single files", color = ModernText3, fontSize = 13.sp, modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
+                    Text("Single files", color = ModernText3, fontSize = sz(13), modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
                     savedFiles.sorted().forEach { uri ->
                         val count = tracks.count { it.id == uri || it.id.startsWith("$uri#") }
                         SourceLine(sourceName(uri), "$count song${if (count == 1) "" else "s"}") { onRemoveSource(uri, false) }
@@ -1218,6 +1226,15 @@ internal fun ModernSettingsScreen(
 /** A row of the main Settings list: an icon, the group's name and a line saying what's set. */
 @Composable
 private fun HubRow(icon: ImageVector, label: String, value: String, onClick: () -> Unit) {
+    if (LocalUiStyle.current.retro) {
+        // Retro: the name and ">" on one line, what's set under it in gray (no icon box).
+        Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row { Text(label, color = Color.White, modifier = Modifier.weight(1f)); Text(">", color = C64Cyan) }
+            Spacer(Modifier.height(6.dp))
+            Text(value, color = RetroGrey)
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(onClick = onClick).padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
@@ -1227,8 +1244,8 @@ private fun HubRow(icon: ImageVector, label: String, value: String, onClick: () 
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(value, fontSize = 13.sp, color = ModernText2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(label, fontSize = sz(16), fontWeight = FontWeight.SemiBold)
+            Text(value, fontSize = sz(13), color = ModernText2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = ModernText3, modifier = Modifier.size(20.dp))
     }
@@ -1262,8 +1279,8 @@ private fun SourceLine(name: String, detail: String, onRemove: () -> Unit) {
         Icon(Icons.Default.Folder, null, tint = ModernText3)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, color = Color.White, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(detail, color = ModernText3, fontSize = 13.sp)
+            Text(name, color = Color.White, fontSize = sz(15), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(detail, color = ModernText3, fontSize = sz(13))
         }
         if (confirm) {
             TextButton(onClick = { confirm = false }) { Text("Keep", color = ModernText2) }
@@ -1312,31 +1329,65 @@ private fun appVersion(): String {
 
 @Composable
 private fun SectionLabel(text: String) {
+    if (LocalUiStyle.current.retro) {
+        // Retro: the name in a yellow bar on a gray rule, as the C64 edition draws its sections.
+        Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 8.dp).height(16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(4.dp).background(RetroGrey))
+            Text(text, color = Color.Black, modifier = Modifier.background(C64Yellow).padding(horizontal = 8.dp))
+        }
+        return
+    }
     Text(
-        text.uppercase(), color = C64Yellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp,
+        text.uppercase(), color = C64Yellow, fontSize = sz(13), fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 8.dp)
     )
 }
 
 @Composable
 private fun <T> SegRow(label: String, options: List<T>, selected: T, text: (T) -> String, onSelect: (T) -> Unit, note: String? = null) {
+    if (LocalUiStyle.current.retro) {
+        // Retro: the choices as cells; the chosen one in reverse (light gray).
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Text(label, color = Color.White)
+            Row(Modifier.padding(top = 4.dp).offset(x = (-8).dp)) {
+                options.forEach { o ->
+                    val on = o == selected
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.heightIn(min = 40.dp).background(if (on) C64LightGrey else Color.Transparent)
+                            .clickable(role = Role.RadioButton) { onSelect(o) }.padding(horizontal = 8.dp)
+                    ) { Text(text(o), color = if (on) Color.Black else C64Cyan) }
+                    Spacer(Modifier.width(4.dp))
+                }
+            }
+            if (note != null) Text(note, color = RetroGrey, modifier = Modifier.padding(top = 4.dp))
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Text(label, fontSize = sz(16), fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(10.dp))
         Segmented(options, selected, text, onSelect, Modifier.fillMaxWidth())
-        if (note != null) Text(note, fontSize = 13.sp, color = ModernText2, modifier = Modifier.padding(top = 8.dp))
+        if (note != null) Text(note, fontSize = sz(13), color = ModernText2, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
 @Composable
 private fun NavRow(label: String, value: String, trailing: ImageVector = Icons.Default.KeyboardArrowRight, onClick: () -> Unit) {
+    if (LocalUiStyle.current.retro) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row { Text(label, color = Color.White, modifier = Modifier.weight(1f)); Text(">", color = C64Cyan) }
+            if (value.isNotBlank()) Text(value, color = C64Cyan, modifier = Modifier.padding(top = 4.dp))
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text(value, fontSize = 13.sp, color = ModernText2)
+            Text(label, fontSize = sz(16), fontWeight = FontWeight.Medium)
+            Text(value, fontSize = sz(13), color = ModernText2)
         }
         Icon(trailing, contentDescription = null, tint = ModernText3, modifier = Modifier.size(20.dp))
     }
@@ -1344,13 +1395,23 @@ private fun NavRow(label: String, value: String, trailing: ImageVector = Icons.D
 
 @Composable
 private fun SwitchRow(label: String, note: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    if (LocalUiStyle.current.retro) {
+        Column(Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row(Modifier.heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = Color.White, modifier = Modifier.weight(1f))
+                Text(if (checked) "On" else "Off", color = Color.Black, modifier = Modifier.background(if (checked) C64Cyan else C64LightGrey).padding(horizontal = 8.dp))
+            }
+            if (note.isNotBlank()) Text(note, color = RetroGrey, modifier = Modifier.padding(top = 4.dp))
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Switch) { onChange(!checked) }.padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text(note, fontSize = 13.sp, color = ModernText2)
+            Text(label, fontSize = sz(16), fontWeight = FontWeight.Medium)
+            Text(note, fontSize = sz(13), color = ModernText2)
         }
         Switch(
             checked = checked, onCheckedChange = onChange,
@@ -1361,20 +1422,31 @@ private fun SwitchRow(label: String, note: String, checked: Boolean, onChange: (
 
 @Composable
 private fun PickerTitle(title: String, note: String) {
-    Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-    Text(note, fontSize = 13.sp, color = ModernText2, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp))
+    Text(title, color = Color.White, fontSize = sz(20), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
+    Text(note, fontSize = sz(13), color = ModernText2, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp))
 }
 
 @Composable
 private fun RadioLine(title: String, note: String, selected: Boolean, onClick: () -> Unit) {
+    if (LocalUiStyle.current.retro) {
+        // Retro: the chosen line is the light-gray reverse bar with ">".
+        Column(
+            Modifier.fillMaxWidth().background(if (selected) C64LightGrey else Color.Transparent)
+                .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            Text((if (selected) "> " else "  ") + title, color = if (selected) Color.Black else Color.White)
+            if (note.isNotBlank()) Text(note, color = if (selected) Color.Black else RetroGrey, modifier = Modifier.padding(top = 6.dp))
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.Top,
         modifier = Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         RadioButton(selected = selected, onClick = onClick, colors = RadioButtonDefaults.colors(selectedColor = C64Yellow))
         Column(Modifier.padding(top = 10.dp)) {
-            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text(note, fontSize = 13.sp, color = ModernText2)
+            Text(title, color = Color.White, fontSize = sz(16), fontWeight = FontWeight.Medium)
+            Text(note, fontSize = sz(13), color = ModernText2)
         }
     }
 }
@@ -1392,7 +1464,7 @@ internal fun ModernAboutScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(ModernBg).statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(60.dp).padding(start = 4.dp)) {
             RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = onBack)
-            Text("About", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("About", fontSize = sz(20), fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
@@ -1400,8 +1472,8 @@ internal fun ModernAboutScreen(onBack: () -> Unit) {
                 Spacer(Modifier.width(18.dp))
                 Column {
                     ModernWordmark(30)
-                    Text("CGSC Sidplayer for Android", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = CREDIT_BLUE)
-                    Text("by Chris Kewl", fontSize = 15.sp)
+                    Text("CGSC Sidplayer for Android", fontSize = sz(15), fontWeight = FontWeight.SemiBold, color = CREDIT_BLUE)
+                    Text("by Chris Kewl", fontSize = sz(15))
                 }
             }
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1419,13 +1491,13 @@ internal fun ModernAboutScreen(onBack: () -> Unit) {
                 )
                 Spacer(Modifier.width(16.dp))
                 Column {
-                    Text("Info and updates", fontSize = 13.sp, color = ModernText2)
+                    Text("Info and updates", fontSize = sz(13), color = ModernText2)
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 32.dp).clickable { open("https://chriskewl.com") }) {
-                        Text("chriskewl.com", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C64Cyan)
+                        Text("chriskewl.com", fontSize = sz(17), fontWeight = FontWeight.Bold, color = C64Cyan)
                         Spacer(Modifier.width(6.dp))
                         Icon(Icons.Default.OpenInNew, contentDescription = null, tint = C64Cyan, modifier = Modifier.size(16.dp))
                     }
-                    Text("Share SIDAmp: a friend can scan this with their phone camera.", fontSize = 12.sp, color = ModernText3)
+                    Text("Share SIDAmp: a friend can scan this with their phone camera.", fontSize = sz(12), color = ModernText3)
                 }
             }
             val (quipText, quipColor) = C64_ABOUT_QUIPS[quip]
@@ -1433,21 +1505,21 @@ internal fun ModernAboutScreen(onBack: () -> Unit) {
                 Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().clip(rs(12.dp)).background(Color.Black)
                     .clickable(role = Role.Button) { quip = (quip + 1) % C64_ABOUT_QUIPS.size }.padding(16.dp)
             ) {
-                Text(quipText, fontFamily = C64MonoFontFamily, fontSize = 13.sp, lineHeight = 21.sp, color = c64Color(quipColor))
-                Text("Tap for another", fontSize = 12.sp, color = ModernText3, modifier = Modifier.padding(top = 8.dp))
+                Text(quipText, fontFamily = C64MonoFontFamily, fontSize = sz(13), lineHeight = lh(21), color = c64Color(quipColor))
+                Text("Tap for another", fontSize = sz(12), color = ModernText3, modifier = Modifier.padding(top = 8.dp))
             }
 
             BigHeading("Tribute")
             Column(Modifier.padding(horizontal = 20.dp)) {
-                Text("Jerry Roth · DRJ5", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Jerry Roth · DRJ5", fontSize = sz(18), fontWeight = FontWeight.Bold)
                 Text(
                     "His Sidplayer songs, all composed by ear, were some of the most heard on Q-Link. He put a second SID in his 64 to try " +
                         "Mark Dickenson's stereo player, and at SIDfest '87 his 6-voice Johnny B. Goode blew everyone away. His concert theme " +
                         "plays during every intro of the Stereo Sidplayer.",
-                    fontSize = 15.sp, color = ModernText2, lineHeight = 24.sp, modifier = Modifier.padding(top = 10.dp)
+                    fontSize = sz(15), color = ModernText2, lineHeight = lh(24), modifier = Modifier.padding(top = 10.dp)
                 )
-                Text("Thank you for the music, Dr J.", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C64Yellow, modifier = Modifier.padding(top = 14.dp))
-                Text("Your music will play on in the hearts of SID fans everywhere.", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE0908A), modifier = Modifier.padding(top = 6.dp))
+                Text("Thank you for the music, Dr J.", fontSize = sz(15), fontWeight = FontWeight.Bold, color = C64Yellow, modifier = Modifier.padding(top = 14.dp))
+                Text("Your music will play on in the hearts of SID fans everywhere.", fontSize = sz(15), fontWeight = FontWeight.SemiBold, color = Color(0xFFE0908A), modifier = Modifier.padding(top = 6.dp))
             }
 
             BigHeading("Greetz")
@@ -1464,10 +1536,10 @@ internal fun ModernAboutScreen(onBack: () -> Unit) {
             Credit("MonroeWorld", Color(0xFF9BE08F), "monroeworld.com") { open("https://monroeworld.com") }
             Credit("Bosbessen", C64Cyan, "Hardware and disk testing")
 
-            Text("...and you, for listening!", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, top = 20.dp))
+            Text("...and you, for listening!", fontSize = sz(16), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, top = 20.dp))
             HorizontalDivider(color = Color(0x1FFFFFFF), modifier = Modifier.padding(top = 24.dp))
             NavRow("Source code", "github.com/chriskewl/sidamp-android", Icons.Default.OpenInNew) { open("https://github.com/chriskewl/sidamp-android") }
-            Text("No ads, no tracking. SIDAmp only goes online when you ask it to.", fontSize = 13.sp, color = ModernText3, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Text("No ads, no tracking. SIDAmp only goes online when you ask it to.", fontSize = sz(13), color = ModernText3, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         }
     }
 }
@@ -1475,14 +1547,14 @@ internal fun ModernAboutScreen(onBack: () -> Unit) {
 @Composable
 private fun InfoLine(label: String, value: String) {
     Row {
-        Text(label, fontSize = 14.sp, color = ModernText3, modifier = Modifier.width(76.dp))
-        Text(value, fontSize = 14.sp)
+        Text(label, fontSize = sz(14), color = ModernText3, modifier = Modifier.width(76.dp))
+        Text(value, fontSize = sz(14))
     }
 }
 
 @Composable
 private fun BigHeading(text: String) {
-    Text(text, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = C64Yellow, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 34.dp, bottom = 4.dp))
+    Text(text, fontSize = sz(24), fontWeight = FontWeight.Bold, color = C64Yellow, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 34.dp, bottom = 4.dp))
 }
 
 @Composable
@@ -1490,7 +1562,7 @@ private fun Credit(name: String, color: Color, desc: String, onClick: (() -> Uni
     Column(
         Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
-        Text(name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = color)
-        Text(desc, fontSize = 14.sp, color = if (onClick != null) C64Cyan else ModernText2)
+        Text(name, fontSize = sz(16), fontWeight = FontWeight.SemiBold, color = color)
+        Text(desc, fontSize = sz(14), color = if (onClick != null) C64Cyan else ModernText2)
     }
 }

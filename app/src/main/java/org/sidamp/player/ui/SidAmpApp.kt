@@ -622,7 +622,7 @@ internal fun SpeedControlStrip(tempoStep: Int, tempoPercent: Int, onTempoStep: (
         Text(
             "SPEED $tempoPercent%",
             fontFamily = C64MonoFontFamily,
-            fontSize = 13.sp,
+            fontSize = sz(13),
             color = if (tempoStep == org.sidamp.player.media.TEMPO_NORMAL) Color.White else C64Yellow,
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
@@ -730,7 +730,7 @@ internal fun SongInfoList(details: ActiveSongDetails?) {
                     }
                     Card(colors = CardDefaults.cardColors(containerColor = C64Surface), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(".SAX CONTAINER METADATA", color = C64Yellow, fontFamily = C64MonoFontFamily, fontSize = 13.sp)
+                            Text(".SAX CONTAINER METADATA", color = C64Yellow, fontFamily = C64MonoFontFamily, fontSize = sz(13))
                             InfoPair("SID Parts", "${details.saxSong.declaredParts} (${details.saxSong.declaredParts * 3} Voices)")
                             InfoPair("Timing / Clock", clockLabel)
                             details.saxSong.lengthTicks?.let {
@@ -758,7 +758,7 @@ internal fun SongInfoList(details: ActiveSongDetails?) {
                             ".MUS PETSCII TITLE CARD",
                             color = C64Cyan,
                             fontFamily = C64MonoFontFamily,
-                            fontSize = 12.sp,
+                            fontSize = sz(12),
                             modifier = Modifier.padding(bottom = 6.dp)
                         )
                         C64PetsciiTitleCardBox(
@@ -923,14 +923,14 @@ private fun InfoPair(label: String, value: String) {
             text = "$label:",
             color = C64LightGrey,
             fontFamily = FontFamily.Monospace,
-            fontSize = 12.sp,
+            fontSize = sz(12),
             modifier = Modifier.width(138.dp)
         )
         Text(
             text = value,
             color = Color.White,
             fontFamily = FontFamily.Monospace,
-            fontSize = 12.sp
+            fontSize = sz(12)
         )
     }
 }
@@ -953,11 +953,11 @@ private fun LoadingLibraryScreen(songsFound: Int) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SidAmpBoltIcon(size = 40.dp)
                 Spacer(Modifier.width(10.dp))
-                Text("SID", fontFamily = C64MonoFontFamily, fontSize = 30.sp, color = Color.White)
-                Text("AMP", fontFamily = C64MonoFontFamily, fontSize = 30.sp, color = C64Yellow)
+                Text("SID", fontFamily = C64MonoFontFamily, fontSize = sz(30), color = Color.White)
+                Text("AMP", fontFamily = C64MonoFontFamily, fontSize = sz(30), color = C64Yellow)
             }
             Spacer(Modifier.height(28.dp))
-            Text("CUEING UP YOUR SONGS...", fontFamily = C64MonoFontFamily, fontSize = 14.sp, color = C64LightGrey)
+            Text("CUEING UP YOUR SONGS...", fontFamily = C64MonoFontFamily, fontSize = sz(14), color = C64LightGrey)
             Spacer(Modifier.height(16.dp))
             LinearProgressIndicator(
                 color = C64Yellow,
@@ -968,7 +968,7 @@ private fun LoadingLibraryScreen(songsFound: Int) {
             Text(
                 if (songsFound == 1) "1 SONG FOUND" else "$songsFound SONGS FOUND",
                 fontFamily = C64MonoFontFamily,
-                fontSize = 11.sp,
+                fontSize = sz(11),
                 color = Color(0xFF8F8F8F)
             )
         }

@@ -91,7 +91,7 @@ internal fun CastBar(state: CastState, onClick: () -> Unit) {
     ) {
         Icon(Icons.Default.CastConnected, null, tint = C64Yellow, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(text, color = C64Yellow, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(text, color = C64Yellow, fontSize = sz(14), fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -116,7 +116,7 @@ internal fun CastSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF1E2030)) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 18.dp)) {
             if (state.active && choosingScreen) {
-                Text("TV Screen", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
+                Text("TV Screen", fontSize = sz(18), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
                 org.sidamp.player.settings.TvScreen.entries.forEach { t ->
                     DeviceRow(Icons.Default.Tv, t.label, t.detail, selected = t == tvScreen) {
                         onTvScreen(t)
@@ -124,10 +124,10 @@ internal fun CastSheet(
                     }
                 }
             } else if (state.active && !switching) {
-                Text(state.deviceName.orEmpty(), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
+                Text(state.deviceName.orEmpty(), fontSize = sz(18), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
                 Text(
                     if (state.phase == CastState.Phase.CASTING) "Playing $songTitle" else "Connecting…",
-                    fontSize = 13.sp, color = ModernText2, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 14.dp)
+                    fontSize = sz(13), color = ModernText2, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 14.dp)
                 )
                 if (hub.onSidAmpPage) {
                     DeviceRow(Icons.Default.Tv, "TV Screen", tvScreen.label, selected = false) { choosingScreen = true }
@@ -136,7 +136,7 @@ internal fun CastSheet(
                         Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Lyrics Font", fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        Text("Lyrics Font", fontSize = sz(15), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                         listOf(false to "Modern", true to "C64").forEach { (c64, label) ->
                             val on = c64 == lyricsC64
                             OutlinedButton(
@@ -153,8 +153,8 @@ internal fun CastSheet(
                 if (state.volume >= 0) {
                     var vol by remember(state.deviceName) { mutableFloatStateOf(state.volume.toFloat()) }
                     Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("TV Volume", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text("${(vol * 100).toInt()}%", fontSize = 14.sp, color = ModernText2)
+                        Text("TV Volume", fontSize = sz(15), fontWeight = FontWeight.Medium)
+                        Text("${(vol * 100).toInt()}%", fontSize = sz(14), color = ModernText2)
                     }
                     Slider(
                         value = vol,
@@ -176,10 +176,10 @@ internal fun CastSheet(
                 }
                 Text(
                     "Stop casting brings the song back to this phone at the same spot.",
-                    fontSize = 13.sp, color = ModernText2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                    fontSize = sz(13), color = ModernText2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
                 )
             } else {
-                Text("Cast To", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
+                Text("Cast To", fontSize = sz(18), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
                 DeviceRow(Icons.Default.PhoneAndroid, "This Phone", "Speaker or headphones", selected = !state.active) {
                     if (state.active) hub.disconnect()
                     onDismiss()
@@ -198,12 +198,12 @@ internal fun CastSheet(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                         CircularProgressIndicator(Modifier.size(18.dp), color = ModernText2, strokeWidth = 2.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text("Looking for TVs and speakers on your Wi-Fi…", fontSize = 14.sp, color = ModernText2)
+                        Text("Looking for TVs and speakers on your Wi-Fi…", fontSize = sz(14), color = ModernText2)
                     }
                 }
                 Text(
                     "SIDAmp plays the song on this phone and sends the sound to the TV or speaker over your Wi-Fi. Nothing leaves your home network.",
-                    fontSize = 13.sp, lineHeight = 19.sp, color = ModernText2,
+                    fontSize = sz(13), lineHeight = lh(19), color = ModernText2,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp)
                 )
             }
@@ -227,8 +227,8 @@ private fun DeviceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, nam
         ) { Icon(icon, null, tint = if (selected) C64Yellow else Color.White, modifier = Modifier.size(22.dp)) }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = if (selected) C64Yellow else Color.White, maxLines = 1)
-            Text(sub, fontSize = 13.sp, color = ModernText2, maxLines = 1)
+            Text(name, fontSize = sz(16), fontWeight = FontWeight.Medium, color = if (selected) C64Yellow else Color.White, maxLines = 1)
+            Text(sub, fontSize = sz(13), color = ModernText2, maxLines = 1)
         }
         if (selected) Icon(Icons.Default.Check, null, tint = C64Yellow, modifier = Modifier.size(22.dp))
     }

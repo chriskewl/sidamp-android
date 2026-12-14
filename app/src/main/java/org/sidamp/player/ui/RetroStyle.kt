@@ -41,6 +41,19 @@ data class UiStyle(val retro: Boolean)
 
 val LocalUiStyle = compositionLocalOf { UiStyle(retro = false) }
 
+/** Retro's one text size: a real C64 has one, so every line of Retro text is this size (not lyrics or title cards). */
+val RETRO_TEXT = 14.sp
+
+/** A text size: as written in Modern, the one Retro size in Retro. */
+@Composable
+@androidx.compose.runtime.ReadOnlyComposable
+internal fun sz(n: Int): androidx.compose.ui.unit.TextUnit = if (LocalUiStyle.current.retro) RETRO_TEXT else n.sp
+
+/** A line height to go with [sz]: as written in Modern, a C64-like 18 in Retro. */
+@Composable
+@androidx.compose.runtime.ReadOnlyComposable
+internal fun lh(n: Int): androidx.compose.ui.unit.TextUnit = if (LocalUiStyle.current.retro) 18.sp else n.sp
+
 /** Rounded corners in Modern, square corners in Retro. */
 @Composable
 internal fun rs(radius: Dp): Shape = if (LocalUiStyle.current.retro) RectangleShape else RoundedCornerShape(radius)
