@@ -70,7 +70,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Cast
-import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Folder
@@ -815,8 +814,7 @@ internal fun ModernNowPlaying(
             Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                 RetroStatusBox(
                     listOfNotNull(
-                        if (config.sidModel == SidModel.MOS_6581) "6581" else "8580", "$parts SID",
-                        if (castState.active) "ON TV" else null, "SPEED $tempoPercent%" // Speed stays last: tapping it opens Speed
+                        if (config.sidModel == SidModel.MOS_6581) "6581" else "8580", "$parts SID", "SPEED $tempoPercent%"
                     )
                 ) { showSpeed = !showSpeed }
             }
@@ -825,14 +823,6 @@ internal fun ModernNowPlaying(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp)
         ) {
-            // Casting: "On <TV>" as a chip here, not a bar of its own (a bar pushed the tabs off short screens).
-            if (castState.active) {
-                ModernChipButton(
-                    Icons.Default.CastConnected,
-                    if (castState.phase == org.sidamp.player.cast.CastState.Phase.CASTING) "On ${castState.deviceName}" else "Connecting…",
-                    highlight = true, onClick = onCast
-                )
-            }
             ModernChipButton(Icons.Default.Speed, "Speed $tempoPercent%", highlight = tempoStep != org.sidamp.player.media.TEMPO_NORMAL) { showSpeed = !showSpeed }
             ModernChipButton(Icons.Default.Equalizer, if (parts >= 2) "Stereo · $parts SIDs" else "Mono · 1 SID", onClick = null)
             ModernChipButton(null, "SID " + if (config.sidModel == SidModel.MOS_6581) "6581" else "8580", onClick = onToggleSidModel)
