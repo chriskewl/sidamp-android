@@ -982,11 +982,13 @@ internal fun PlayerSheet(
             when (tab) {
                 SheetTab.UP_NEXT -> {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 6.dp)) {
-                        Column(Modifier.weight(1f)) {
+                        if (LocalUiStyle.current.retro) {
+                            Text("From: All Songs", fontSize = sz(14), color = ModernText2, modifier = Modifier.weight(1f))
+                        } else Column(Modifier.weight(1f)) {
                             Text("PLAYING FROM", fontSize = sz(12), color = ModernText3, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
-                            Text("Library · All songs", fontSize = sz(15), fontWeight = FontWeight.SemiBold)
+                            Text("Library · All Songs", fontSize = sz(15), fontWeight = FontWeight.SemiBold)
                         }
-                        ModernChipButton(Icons.Default.Shuffle, if (shuffleOn) "Shuffle on" else "Shuffle", highlight = shuffleOn, onClick = onShuffle)
+                        ModernChipButton(Icons.Default.Shuffle, "Shuffle", highlight = shuffleOn, onClick = onShuffle)
                     }
                     val start = tracks.indexOfFirst { it.id == currentTrack?.id }.coerceAtLeast(0)
                     val listState = rememberLazyListState(initialFirstVisibleItemIndex = start)
