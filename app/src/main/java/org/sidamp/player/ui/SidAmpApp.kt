@@ -738,7 +738,7 @@ internal fun SongInfoList(details: ActiveSongDetails?) {
                     // since a song can come from either.
                     if (details.musCredits.isNotEmpty()) {
                         Text(
-                            "TITLE CARD",
+                            "PETSCII TITLE CARD",
                             color = C64Cyan,
                             fontFamily = C64MonoFontFamily,
                             fontSize = sz(12),
