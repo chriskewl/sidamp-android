@@ -6,6 +6,8 @@ STUDIO, 6502 assembly) lives in its own repo, `sidamp-cbm` (renamed from `sidamp
 
 Chris tests on his phone and in Android Auto; you can't run the app here, so say what to check after a change.
 Use American spelling everywhere, on-screen text included.
+Menu items, setting names and choices are in Title Case ("Look and Lyrics", "Big Lyrics", "C64 Cover"; Chris,
+2026-12-13); descriptions stay sentences; section headers are all capitals. Settings redesign: canvas page "Settings (new)".
 
 ## Releases
 - `app/build.gradle.kts` holds `versionName` (now `1.0R3`) and `versionCode`; bump both for a release.
