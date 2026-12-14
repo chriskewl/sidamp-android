@@ -12,8 +12,8 @@ android {
         applicationId = "org.sidamp.player"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0R3"
+        versionCode = 4
+        versionName = "1.0R4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

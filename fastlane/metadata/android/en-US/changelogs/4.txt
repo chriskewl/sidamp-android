@@ -1,0 +1,7 @@
+SIDAmp 1.0R4:
+- Cast to Chromecast TVs (opt-in, off by default): sound, lyrics, title cards and pictures on the TV, nothing leaves your home network.
+- Settings redesigned: one short page per group, choices as radio buttons.
+- Retro theme reworked: one C64 text size everywhere, PETSCII-style menus and keys.
+- Long songs: true lengths past 15 minutes; songs end at the last note.
+- Shuffle plays only the songs in view (Favorites, a folder).
+- Speed in 10% steps; red hearts for favorites.

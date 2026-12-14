@@ -11,7 +11,7 @@ Menu items, setting names and choices are in Title Case ("Look and Lyrics", "Big
 Retro: one text size everywhere, as on a real C64 (14 px in the Settings mockups, about 25 characters a row), mixed case.
 
 ## Releases
-- `app/build.gradle.kts` holds `versionName` (now `1.0R3`) and `versionCode`; bump both for a release.
+- `app/build.gradle.kts` holds `versionName` (now `1.0R4`) and `versionCode`; bump both for a release.
 - Pushing a tag matching `v*` or `1.*` runs `.github/workflows/build-release.yml`: it builds the signed APK and
   AAB and publishes a GitHub release (a pre-release for R/RC tags). Chris asks for "a cut"; you bump, commit,
   tag and push. This session can't push tags (403): Chris publishes the release on GitHub (Releases > Draft a
