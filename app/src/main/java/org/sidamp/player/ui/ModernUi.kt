@@ -175,7 +175,7 @@ private val BoltShade = Color(0xFFC0782C)
 enum class ArtView(val label: String) { PICTURE("Picture"), CARD("Card"), KEYS("Keys") }
 
 /** The pull-up sheet's tabs. */
-enum class SheetTab(val label: String) { UP_NEXT("Up next"), LYRICS("Lyrics"), INFO("Info") }
+enum class SheetTab(val label: String) { UP_NEXT("Up Next"), LYRICS("Lyrics"), INFO("Info") }
 
 private enum class LibraryFilter(val label: String) { ALL("All songs"), FAVORITES("Favorites"), FOLDERS("Folders"), DISKS("Disks") }
 
@@ -265,8 +265,9 @@ private fun ModernChipButton(icon: ImageVector?, text: String, highlight: Boolea
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 14.dp)
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = if (highlight) C64Yellow else Color.White, modifier = Modifier.size(18.dp))
-        Text(text, color = if (highlight) C64Yellow else Color.White, fontSize = sz(13), fontWeight = FontWeight.SemiBold)
+        // Retro: text only (Material icons are not PETSCII).
+        if (icon != null && !LocalUiStyle.current.retro) Icon(icon, contentDescription = null, tint = if (highlight) C64Yellow else Color.White, modifier = Modifier.size(18.dp))
+        Text(text, color = if (highlight) C64Yellow else Color.White, fontSize = sz(13), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -519,12 +520,14 @@ internal fun ModernLibraryScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { sortAz = !sortAz }
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, tint = ModernText2, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
+                            if (!LocalUiStyle.current.retro) {
+                                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, tint = ModernText2, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                            }
                             Text(if (sortAz) "A to Z" else "Folder order", color = ModernText2, fontSize = sz(13), fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.weight(1f))
-                        ModernChipButton(Icons.Default.Shuffle, "Shuffle all", onClick = onShuffleAll)
+                        ModernChipButton(Icons.Default.Shuffle, "Shuffle", onClick = onShuffleAll)
                     }
                     if (shown.isEmpty()) {
                         EmptyNote(if (filter == LibraryFilter.FAVORITES) "No favorites yet. Tap the star on a song." else "No songs found.")
@@ -619,9 +622,12 @@ private fun MiniPlayer(
                 Text(shownName(track.title, config), color = Color.White, fontSize = sz(14), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(shownName(track.artist, config), fontSize = sz(12), color = ModernText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            RoundIconButton(Icons.Default.SkipPrevious, "Previous", onClick = onPrev)
-            RoundIconButton(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Pause" else "Play", onClick = onPlayPause)
-            RoundIconButton(Icons.Default.SkipNext, "Next", onClick = onNext)
+            // Retro: no room for the buttons at one text size; tap the bar for the player.
+            if (!LocalUiStyle.current.retro) {
+                RoundIconButton(Icons.Default.SkipPrevious, "Previous", onClick = onPrev)
+                RoundIconButton(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Pause" else "Play", onClick = onPlayPause)
+                RoundIconButton(Icons.Default.SkipNext, "Next", onClick = onNext)
+            } else Spacer(Modifier.width(8.dp))
         }
     }
 }
@@ -755,11 +761,11 @@ internal fun ModernNowPlaying(
             }
         }
 
-        // Art: picture (or cover), title card, or keyboard
+        // Art: picture (or cover), title card, or keyboard. It takes the room the rest leaves (up to the
+        // full width), so the controls and the Up Next / Lyrics / Info tabs always fit.
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .padding(horizontal = 24.dp, vertical = 8.dp)
-                .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(rs(10.dp))
                 .background(Color.Black),
@@ -785,6 +791,7 @@ internal fun ModernNowPlaying(
                     KeyboardMode(track, details, liveVoices, positionMs, durationMs, portrait = true)
                 }
             }
+        }
         }
 
         // Title, artist, favorite
@@ -884,8 +891,6 @@ internal fun ModernNowPlaying(
             )
         }
 
-        Spacer(Modifier.weight(1f))
-
         // Tabs: tap one to open the sheet there.
         Column(
             Modifier
@@ -898,7 +903,7 @@ internal fun ModernNowPlaying(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.weight(1f).height(48.dp).clickable(role = Role.Tab) { onOpenSheet(tab) }
                     ) {
-                        Text(tab.label.uppercase(), fontSize = sz(14), fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp)
+                        Text(if (LocalUiStyle.current.retro) tab.label else tab.label.uppercase(), fontSize = sz(14), fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp)
                     }
                 }
             }
@@ -968,7 +973,7 @@ internal fun PlayerSheet(
                                 .height(48.dp)
                                 .clickable(role = Role.Tab) { tab = t }
                         ) {
-                            Text(t.label.uppercase(), color = if (on) Color.White else ModernText3, fontSize = sz(14), fontWeight = FontWeight.SemiBold)
+                            Text(if (LocalUiStyle.current.retro) t.label else t.label.uppercase(), color = if (on) Color.White else ModernText3, fontSize = sz(14), fontWeight = FontWeight.SemiBold)
                             if (on) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(C64Yellow))
                         }
                     }

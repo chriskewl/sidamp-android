@@ -29,6 +29,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.border
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -113,8 +119,15 @@ internal fun CastSheet(
     val devices by hub.discovery.devices.collectAsState()
     var switching by remember { mutableStateOf(false) }
     var choosingScreen by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF1E2030)) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 18.dp)) {
+    val retro = LocalUiStyle.current.retro
+    // Opens all the way (no half-open stop) and scrolls when it is taller than the screen.
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = if (retro) Color.Black else Color(0xFF1E2030),
+        shape = if (retro) RectangleShape else BottomSheetDefaults.ExpandedShape
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 18.dp)) {
             if (state.active && choosingScreen) {
                 Text("TV Screen", fontSize = sz(18), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
                 org.sidamp.player.settings.TvScreen.entries.forEach { t ->
@@ -132,7 +145,8 @@ internal fun CastSheet(
                 if (hub.onSidAmpPage) {
                     DeviceRow(Icons.Default.Tv, "TV Screen", tvScreen.label, selected = false) { choosingScreen = true }
                     // The lyrics' font, on the TV and the phone alike (the same setting as the Lyrics tab's).
-                    Row(
+                    // Not in Retro: it keeps the C64 font, as the Lyrics tab does.
+                    if (!retro) Row(
                         Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -164,6 +178,10 @@ internal fun CastSheet(
                         modifier = Modifier.padding(horizontal = 20.dp)
                     )
                 }
+                if (retro) Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RetroCell("Stop Casting", reverse = true, modifier = Modifier.weight(1f)) { hub.disconnect(); onDismiss() }
+                    RetroCell("Switch Device", reverse = false, modifier = Modifier.weight(1f)) { switching = true }
+                } else
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         onClick = { hub.disconnect(); onDismiss() },
@@ -221,15 +239,35 @@ private fun DeviceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, nam
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(40.dp).clip(CircleShape).background(if (selected) C64Yellow.copy(alpha = 0.15f) else Color(0x14FFFFFF))
-        ) { Icon(icon, null, tint = if (selected) C64Yellow else Color.White, modifier = Modifier.size(22.dp)) }
-        Spacer(Modifier.width(16.dp))
+        if (!LocalUiStyle.current.retro) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(if (selected) C64Yellow.copy(alpha = 0.15f) else Color(0x14FFFFFF))
+            ) { Icon(icon, null, tint = if (selected) C64Yellow else Color.White, modifier = Modifier.size(22.dp)) }
+            Spacer(Modifier.width(16.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(name, fontSize = sz(16), fontWeight = FontWeight.Medium, color = if (selected) C64Yellow else Color.White, maxLines = 1)
             Text(sub, fontSize = sz(13), color = ModernText2, maxLines = 1)
         }
-        if (selected) Icon(Icons.Default.Check, null, tint = C64Yellow, modifier = Modifier.size(22.dp))
+        if (selected) {
+            if (LocalUiStyle.current.retro) Text("<", fontSize = sz(16), color = C64Yellow)
+            else Icon(Icons.Default.Check, null, tint = C64Yellow, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+/** A Retro button: a square cell in the C64 font; [reverse] = white with black text (the main choice). */
+@Composable
+private fun RetroCell(label: String, reverse: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .height(44.dp)
+            .background(if (reverse) Color.White else Color.Black)
+            .border(2.dp, if (reverse) Color.White else Color(0xFF7B7B7B))
+            .clickable(role = Role.Button, onClick = onClick)
+    ) {
+        Text(label, color = if (reverse) Color.Black else Color.White, fontFamily = C64MonoFontFamily, fontSize = RETRO_TEXT, maxLines = 1, softWrap = false)
     }
 }
