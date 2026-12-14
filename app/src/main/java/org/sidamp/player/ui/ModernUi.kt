@@ -1340,9 +1340,13 @@ private fun appVersion(): String {
 private fun SectionLabel(text: String) {
     if (LocalUiStyle.current.retro) {
         // Retro: the name in a yellow bar on a gray rule, as the C64 edition draws its sections.
-        Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 8.dp).height(16.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 8.dp).heightIn(min = 22.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.fillMaxWidth().height(4.dp).background(RetroGrey))
-            Text(text, color = Color.Black, modifier = Modifier.background(C64Yellow).padding(horizontal = 8.dp))
+            // The bar is as tall as the text (a fixed 16 dp cut the letters in half).
+            Text(
+                text, color = Color.Black, fontSize = RETRO_TEXT, lineHeight = 18.sp, maxLines = 1, softWrap = false,
+                modifier = Modifier.background(C64Yellow).padding(horizontal = 8.dp, vertical = 2.dp)
+            )
         }
         return
     }
