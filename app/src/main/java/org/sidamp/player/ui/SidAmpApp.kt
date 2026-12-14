@@ -724,7 +724,7 @@ internal fun LyricsList(
     }
 }
 
-/** Song info: the .SAX tags and timing, and the .MUS title card. */
+/** Song info: the title card, then the metadata (tags and timing). */
 @Composable
 internal fun SongInfoList(details: ActiveSongDetails?) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -734,9 +734,27 @@ internal fun SongInfoList(details: ActiveSongDetails?) {
                         VideoClock.PAL -> "PAL Crystal (60 Hz CIA / 0.985 MHz)"
                         VideoClock.UNKNOWN -> "Auto (60 Hz Sidplayer CIA)"
                     }
+                    // The title card first (Chris, 2026-12-14), then the metadata; neither name says .MUS or .SAX,
+                    // since a song can come from either.
+                    if (details.musCredits.isNotEmpty()) {
+                        Text(
+                            "TITLE CARD",
+                            color = C64Cyan,
+                            fontFamily = C64MonoFontFamily,
+                            fontSize = sz(12),
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                        C64PetsciiTitleCardBox(
+                            lines = details.musCredits,
+                            fallbackTitle = "",
+                            fallbackArtist = "",
+                            partCount = details.saxSong.declaredParts
+                        )
+                        Spacer(Modifier.height(12.dp))
+                    }
                     Card(colors = CardDefaults.cardColors(containerColor = C64Surface), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(".SAX CONTAINER METADATA", color = C64Yellow, fontFamily = C64MonoFontFamily, fontSize = sz(13))
+                            Text("METADATA", color = C64Yellow, fontFamily = C64MonoFontFamily, fontSize = sz(13))
                             InfoPair("SID Parts", "${details.saxSong.declaredParts} (${details.saxSong.declaredParts * 3} Voices)")
                             InfoPair("Timing / Clock", clockLabel)
                             details.saxSong.lengthTicks?.let {
@@ -756,23 +774,6 @@ internal fun SongInfoList(details: ActiveSongDetails?) {
                             }
                             details.saxSong.writer?.let { InfoPair("Made With (WR)", it) }
                         }
-                    }
-
-                    if (details.musCredits.isNotEmpty()) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            ".MUS PETSCII TITLE CARD",
-                            color = C64Cyan,
-                            fontFamily = C64MonoFontFamily,
-                            fontSize = sz(12),
-                            modifier = Modifier.padding(bottom = 6.dp)
-                        )
-                        C64PetsciiTitleCardBox(
-                            lines = details.musCredits,
-                            fallbackTitle = "",
-                            fallbackArtist = "",
-                            partCount = details.saxSong.declaredParts
-                        )
                     }
                 }
             }
