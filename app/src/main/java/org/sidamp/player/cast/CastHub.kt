@@ -287,6 +287,16 @@ class CastHub private constructor(context: Context) {
         sendPage(stateJson(true, positionMs, speed))
     }
 
+    /**
+     * The song's details changed while it plays (they finish loading after the song starts: cover, picture,
+     * title card, lyrics, length, credit): send them again, so the TV never keeps the first, incomplete ones.
+     */
+    fun refreshSong(meta: CastMeta) {
+        if (!pageMode || !isCasting) return
+        lastPageMeta = meta
+        sendPage(songJson(meta, at = null))
+    }
+
     private fun sendPage(json: JSONObject) {
         main.post { session?.sendToPage(json) }
     }

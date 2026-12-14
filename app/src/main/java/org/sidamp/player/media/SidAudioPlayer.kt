@@ -712,6 +712,11 @@ class SidAudioPlayer(
         return runCatching { repository.tvImages(d) }.getOrNull()
     }
 
+    /** What identifies the details the TV has: a change means the song's details loaded or changed. */
+    private fun castMetaKey(m: CastMeta): String = listOf(
+        m.title, m.artist, m.credit, m.lengthMs, m.art?.size, m.picture?.size, m.card?.size, m.lyrics?.length()
+    ).joinToString("|")
+
     private var castLyricsFor: String? = null
     private var castLyricsJson: org.json.JSONObject? = null
 
@@ -778,6 +783,7 @@ class SidAudioPlayer(
         val startNs = System.nanoTime()
         var producedUs = 0L
         var sentLyric = -1
+        var sentMeta = castMetaKey(meta)
         while (isActive && playWhenReadyFlag && cast.isCasting) {
             val aheadUs = producedUs - (System.nanoTime() - startNs) / 1000
             if (aheadUs > CAST_LEAD_US) {
@@ -798,6 +804,16 @@ class SidAudioPlayer(
             if (uiCounter % 20 == 0) notifyUiState()
             if (uiCounter % 50 == 0) cast.reportPosition(mixer.currentPositionMs(), mixer.tempoMultiplier)
             if (uiCounter % 250 == 0) cast.lyric(sentLyric) // a TV that joined mid-song gets the sung line too
+            // About twice a second: if the song's details have finished loading (or changed), send them again.
+            if (uiCounter % 25 == 0) {
+                val fresh = castMeta()
+                val key = castMetaKey(fresh)
+                if (key != sentMeta) {
+                    sentMeta = key
+                    cast.refreshSong(fresh)
+                    cast.lyric(sentLyric)
+                }
+            }
             if (uiCounter % 250 == 0) mainHandler.post { saveResume() }
             if (frames < framesPerBlock || mixer.isSongFinished()) {
                 onTrackNaturallyCompleted()
