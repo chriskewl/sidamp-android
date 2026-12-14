@@ -127,18 +127,23 @@ class MultiSidMixer(
     }
 
     /**
-     * For loose .MUS/.STR files without a .SAX LN chunk, pre-calculates exact song duration in < 3 ms.
+     * For loose .MUS/.STR files without a .SAX LN chunk: the song's length, by running its engines (no sound) to
+     * the end. Up to 2 hours of song time: a count of player calls alone cut songs with a fast player rate short
+     * (Symphony No. 5 showed 13:05 of 25:05). Unless Song endings is Full Length, the length ends where playback
+     * does: at the last note, not after rests that pad the end (Fore Side 2: 16:43, not 19:06).
      */
     private fun preScanExactDurationMs(): Long {
         if (engines.isEmpty()) return 180_000L
         var simSec = 0.0
-        var guardTicks = 0
-        val maxTicks = 60 * 60 * 15 // 15 min ceiling
-        while (guardTicks < maxTicks && !engines.all { it.isHalted }) {
+        var lastMusicSec = 0.0
+        while (simSec < 2 * 60 * 60 && !engines.all { it.isHalted }) {
             for (e in engines) e.stepFrame()
             simSec += currentTickDurationSecAt1x()
-            guardTicks++
+            if (!engines.all { it.isPastLastNote }) lastMusicSec = simSec
         }
+        val endSec = if (gapKillerMode == GapKillerMode.OFF_FULL_HLT || lastMusicSec <= 0.0) simSec
+            else minOf(simSec, lastMusicSec + gapKillerMode.postTailSeconds.coerceAtLeast(0.0))
+        simSec = endSec
         return (simSec * 1000.0).toLong().coerceAtLeast(1000L)
     }
 

@@ -7,6 +7,9 @@ import kotlin.math.pow
  * 1:1 Kotlin port of SIDAmp's clean-room engine/model.py + xcode.s (gscan / gcheck gapless).
  * Produces the exact 25 SID register writes per frame for one 3-voice SID chip.
  */
+/** Phrase calls a voice can nest (DEF counts as one level): 4, as in SIDAmp for the C64 (docs/MUS_SPEC.md). */
+private const val CALL_DEPTH = 4
+
 class SidplayerEngine(musBytes: ByteArray) {
     companion object {
         private val SEMI = intArrayOf(0, 0, 2, 4, 5, 7, 9, 11)
@@ -139,7 +142,11 @@ class SidplayerEngine(musBytes: ByteArray) {
      */
     val isPastLastNote: Boolean
         get() = voices.all { v ->
-            v.halt || (v.data === v.rootData && !v.hasRep && v.calls.isEmpty() && v.rest && v.pc >= v.lastMusicalRootPc)
+            v.halt || (v.data === v.rootData &&
+                // A repeat that starts after the last note only repeats rests (padding at a song's end), and a
+                // phrase opened with DEF but never closed doesn't hold the song open: only a CAL waiting to return does.
+                (!v.hasRep || v.repPc >= v.lastMusicalRootPc) && v.calls.none { !it.isDef } &&
+                v.rest && v.pc >= v.lastMusicalRootPc)
         }
 
     private fun computeDuration(a: Int): Int {
@@ -252,11 +259,11 @@ class SidplayerEngine(musBytes: ByteArray) {
             }
             "DEF" -> {
                 phrases[x] = PhraseRef(v.data, v.pc)
-                if (v.calls.size < 8) v.calls.addLast(CallFrame(isDef = true))
+                if (v.calls.size < CALL_DEPTH) v.calls.addLast(CallFrame(isDef = true))
             }
             "CAL" -> {
                 val targetPhrase = phrases[x]
-                if (targetPhrase != null && v.calls.size < 8) {
+                if (targetPhrase != null && v.calls.size < CALL_DEPTH) {
                     v.calls.addLast(CallFrame(isDef = false, data = v.data, pc = v.pc))
                     v.data = targetPhrase.data
                     v.pc = targetPhrase.pc

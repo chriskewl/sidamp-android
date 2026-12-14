@@ -50,6 +50,16 @@ Menu items, setting names and choices are in Title Case ("Look and Lyrics", "Big
   PAL and NTSC alike. **Never let FL's PAL/NTSC bits change the time bar** (Chris's rule): the length shown is
   the length listed. ME is where the last note ends: GAPLESS ends the song there. (Merged 2026-12-06.)
 
+## Long songs (fixed 2026-12-13, with Chris's big-music-files: Fore Side 1/2, Symphony No. 5, Harpsichord...)
+- Loose .MUS length: the pre-scan runs up to 2 hours of song time (it stopped at 54,000 calls: 13:05 for a 25:05 song).
+  Unless Song endings is Full Length, the length ends at the last note (+ the ending's pause), as playback does.
+- `isPastLastNote`: a repeat that starts after the last note (looped rests) and an unclosed DEF don't hold a song open.
+- Phrase calls nest 4 deep per voice (DEF counts), as docs/MUS_SPEC.md in sidamp-cbm says (was 8).
+- Open: harpsichordd.mus voice 2 opens DEF 2 with no END and CALs 2 from inside it, so it replays alone after the
+  others end (5:46 -> ~19:43). Ask Chris what a real C64 does before changing more.
+- Desktop harness for the engine: /tmp/eng (Gradle, Kotlin JVM) with engine/*.kt, SaxParser, FpiPicture and
+  PlayerPreferences' enums; rebuild it if gone.
+
 ## Font
 - `app/src/main/res/font/c64_mono.ttf` (SIDAmp C64 Mono, GPL) is built from `tools/font/c64_mono.glyphs.txt` (8x8 grids,
   drawn by hand to match the C64 screen; never extracted from the Commodore character ROM) by
