@@ -55,7 +55,7 @@ PT part 1 is the only required section; everything else is optional.
 | WD | The .WDS file, byte for byte | Lyrics; extended words (graphics cells appended) are stored as they are |
 | LN | 3 bytes: song length in player ticks | Written by Studio, read by SIDAmp for the time bar (no SONGTIME file needed) |
 | ME | 3 bytes: music end in player ticks | Where the last note finishes; SIDAmp's GAPLESS ends the song here |
-| PI | 1 byte picture type, 1 crop byte, then the picture file byte for byte | Type 1: Koala, 10003 bytes, loads at $6000. Type 2: Doodle, 9218 bytes, loads at $5C00. Types 3-255 reserved for other stock pictures. C64U pictures go in PU (see Pictures and album art). A reader skips a type it doesn't know |
+| PI | 1 byte picture type, 1 crop byte, then the picture file byte for byte | Type 1: Koala, 10003 bytes, loads at $6000. Type 2: Doodle, 9218 bytes, loads at $5C00. Types 3-255 reserved for other stock pictures. C64U pictures (.FPI) go in PU (see Pictures and album art). A reader skips a type it doesn't know |
 | WR | Text: what wrote the file | e.g. "SIDAMP STUDIO V1.00", "SAXTOOL 1.1" |
 | MX | 1 byte per music part, in part order: 0 default, 1 left, 2 right, 3 center | How the song wants its parts mixed. All parts center = a mono mix of a stereo (or 8-part) song. Without MX, or for a part with no byte or 0, the default applies: odd parts left, even parts right. For players that mix in software (Android, Desktop); on the C64 the hardware decides which speaker each SID feeds, so SIDAmp may only show it. (Added 2026-12-06.) |
 | EN | Nothing (length 0) | End of the file |
@@ -101,10 +101,15 @@ A .SAX can carry two pictures, one per kind, each in its own section: PI for eve
 | Section | Holds | Size | Shown by |
 | --- | --- | --- | --- |
 | PI | Classic picture: type byte (1 Koala, 2 Doodle), crop byte, then the picture file byte for byte | Koala 10,003 bytes, Doodle 9,218 | Every C64; Android and Desktop as a fallback |
-| PU | C64U enhanced picture: type byte (128 full screen, 129 full screen plus its own 16-color palette), crop byte, then the picture | 384 x 256, 4 bits a pixel: 49,152 bytes, plus 48 bytes of palette for type 129 | SIDAmp C64U edition; Android and Desktop as a fallback |
+| PU | C64U enhanced picture: type byte (128 = an .FPI file), crop byte, then the .FPI file byte for byte | 384 x 256, 16 colors a pixel: 49,168 bytes, or more with a palette (see FPI below) | SIDAmp C64U edition; Android and Desktop as a fallback |
 
 - **Crop byte (album art):** the byte after the type says where players that show square art take the square from: 0 = middle (default), 1 = left, 2 = right; other values reserved. On a Koala the square is 200 x 200 on screen (100 Koala pixels across); a centered square leaves 60 screen pixels on each side.
-- **PU pixel layout:** rows top to bottom, 192 bytes a row (384 pixels), 256 rows. Each byte holds two pixels: the left pixel in the high nibble, the right in the low nibble. Each nibble is a color index 0-15: the standard C64 colors for type 128, the file's own palette for type 129. Type 129's palette is 48 bytes after the pixels: 16 colors, each as red, green, blue, one byte each (0-255), color 0 first.
+- **PU holds an .FPI file** (the C64U picture format made by Chris Kewl's converter), copied in unchanged, so a C64U player can show it directly. Types 129-255 are reserved for other C64U formats; a reader skips a type it doesn't know.
+- **FPI layout** (as read from real files; the converter's own notes are the final word):
+  - Header, 16 bytes: "FPIC", version (1), flags, width (384, 2 bytes low first), height (256, 2 bytes low first), 1 byte (1), byte-columns (192), 4 bytes of 0.
+  - Flags 3: the picture's own palette follows the header: 48 bytes, 16 colors as red, green, blue (0-255), color 0 first. Without it, the standard C64 colors.
+  - Pixels, 49,152 bytes, in columns: 192 columns, each one byte (two pixels) wide and 256 rows tall, top to bottom, left column first. In each byte the low nibble is the left pixel, the high nibble the right one.
+  - Some files end with 304 more bytes (a 256-byte color table and a 48-byte palette, for older firmware). Readers that don't need it ignore it.
 - **Order:** the pictures go last, as WD, PI, PU, EN. The C64 reads only what it needs and closes the file: a stock C64 stops after PI, a C64U after PU.
 - **Which picture a player uses:** players on phones and PCs may use an online cover if the user allows lookups, else a crop of PU, else a crop of PI. The SIDAmp C64U edition uses PU, else PI. A stock C64 uses PI only.
 - **No modern image section (JPG/PNG).** Most CGSC songs are covers of commercial songs, so their real album art is copyrighted and should not travel inside the file. Art drawn for the C64 is new work. Readers already skip unknown sections, so a cover section can still be added in a later format version.
