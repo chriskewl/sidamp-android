@@ -55,8 +55,11 @@ Menu items, setting names and choices are in Title Case ("Look and Lyrics", "Big
   Unless Song endings is Full Length, the length ends at the last note (+ the ending's pause), as playback does.
 - `isPastLastNote`: a repeat that starts after the last note (looped rests) and an unclosed DEF don't hold a song open.
 - Phrase calls nest 4 deep per voice (DEF counts), as docs/MUS_SPEC.md in sidamp-cbm says (was 8).
-- Open: harpsichordd.mus voice 2 opens DEF 2 with no END and CALs 2 from inside it, so it replays alone after the
-  others end (5:46 -> ~19:43). Ask Chris what a real C64 does before changing more.
+- Checked with sidamp-cbm (SIDAmp R0's engine/build_engine.py, 2026-12-13): one phrase table per SID shared by its
+  three voices; a 4-slot stack per voice (DEF takes a slot until END; CAL ignored when full or undefined; END on an
+  empty stack ignored); one HED slot per voice. Only the .MUS's JIF drives the timer (one clock for both SIDs).
+  harpsichordd.mus: voice 2 halts after 12:37 of calls / 60, about 19:43 of real time with its JIF (PAL), as here.
+  SIDAmp's own time display counts calls / 60 (a bug on its R1 list); Android's real-time length is right.
 - Desktop harness for the engine: /tmp/eng (Gradle, Kotlin JVM) with engine/*.kt, SaxParser, FpiPicture and
   PlayerPreferences' enums; rebuild it if gone.
 
