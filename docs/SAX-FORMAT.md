@@ -60,6 +60,14 @@ PT part 1 is the only required section; everything else is optional.
 | MX | 1 byte per music part, in part order: 0 default, 1 left, 2 right, 3 center | How the song wants its parts mixed. All parts center = a mono mix of a stereo (or 8-part) song. Without MX, or for a part with no byte or 0, the default applies: odd parts left, even parts right. For players that mix in software (Android, Desktop); on the C64 the hardware decides which speaker each SID feeds, so SIDAmp may only show it. (Added 2026-12-06.) |
 | EN | Nothing (length 0) | End of the file |
 
+**Music type (reserved for format version 2, added 2026-12-18).** Every file in format version 1 holds Compute!'s Sidplayer music (the PT parts above). Version 2 is meant to carry other kinds of music in the same container (for example a newer, tracker-friendly song format), and the kind is named by a **TY** section:
+
+- **A file without TY holds Sidplayer music.** So every version 1 file is already a correct version 2 file, and writers of Sidplayer songs never need TY.
+- **TY value:** 1 byte, the music type. 1 = Sidplayer (may be written, means the same as no TY). Other values are reserved until version 2 defines them.
+- **Any music type other than Sidplayer goes in a must-understand TY** (the T with bit 7 set) and raises the minimum reader version, so an older reader refuses the file ("needs a newer player") instead of playing other data as Sidplayer music.
+- The tag, length, lyrics and picture sections mean the same for every music type.
+- **Every music type must be playable on a Commodore machine.** No type is defined without a Commodore player; players for PCs and phones may exist too, but never only them.
+
 **Tags** are text sections, up to 64 bytes each, with no end byte (the length says where they stop). The text is plain ASCII limited to what both a PC and a C64 can show: space, A-Z, a-z, 0-9 and punctuation except \\ ^ \_ \` { | } \~. A PC reads it as is; Studio converts to and from PETSCII on load and save, so capitals come out right on both. The PC tool turns accented letters into plain ones (é becomes e) and refuses any other character with a warning. Readers show any character outside the set as a space:
 
 | Type | Tag | ID3 frame (PC tool) |
@@ -88,7 +96,7 @@ PT part 1 is the only required section; everything else is optional.
     - A two-digit year is 20xx if that year has already come, otherwise 19xx: "10/10/11" is 2011-10, "(C) '58" is 1958.
     - Halloween = 10, Christmas = 12.
     - The .MUS title card wins over the .WDS.
-    - An SD before 1980 is filled in but flagged, since it is probably the original song's year.
+    - An SD before 1982 (before the C64 came out) is filled in but flagged, since it is probably the original song's year.
     - A typed SD is never overwritten.
 - **Display:** players may show SD any way they like, such as 03/1987 or MARCH 1987.
 

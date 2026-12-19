@@ -768,7 +768,7 @@ internal fun SongInfoList(details: ActiveSongDetails?) {
                             }
                             for ((code, value) in details.saxSong.tags) {
                                 val shown = if (code == "SD") SidDate.normalize(value)?.let { sd ->
-                                    SidDate.display(sd) + if (SidDate.isSuspect(sd)) "  ⚠ before 1980" else ""
+                                    SidDate.display(sd) + if (SidDate.isSuspect(sd)) "  ⚠ before 1982" else ""
                                 } ?: value else value
                                 InfoPair(SaxParser.TAG_LABELS[code] ?: code, shown)
                             }

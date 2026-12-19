@@ -4,7 +4,7 @@ package org.sidamp.player.format
  * The .SAX `SD` tag (SID date): when the SID arrangement came out, as `YYYY-MM`, or `YYYY` when only the year
  * is known (spec, "Dates"). Read from a title card when the song has no typed SD: month names, abbreviations,
  * misspellings and numbers all count; a full date keeps only month and year; a two-digit year is 20xx if that year
- * has already come, otherwise 19xx ("10/10/11" is 2011-10, "(C) '58" is 1958); a date before 1980 read from a card
+ * has already come, otherwise 19xx ("10/10/11" is 2011-10, "(C) '58" is 1958); a date before 1982 (before the C64) read from a card
  * is flagged (probably the original song's year, see [isSuspect]);
  * Halloween = 10, Christmas = 12. No month is made up.
  */
@@ -42,11 +42,19 @@ object SidDate {
         return fromCard(listOf(s))
     }
 
-    /** The SID date of a title card (plain text lines), or null when no line holds a year. */
+    /**
+     * The SID date of a title card (plain text lines), or null when no line holds a year. A date from 1982 on wins
+     * over an earlier one on the same card (that one is probably the original song's year), as cgsc-indexer reads it.
+     */
     fun fromCard(lines: List<String>): String? {
-        for (raw in lines) {
+        val found = lines.mapNotNull { lineDate(it) }
+        return found.firstOrNull { !isSuspect(it) } ?: found.firstOrNull()
+    }
+
+    private fun lineDate(raw: String): String? {
+        run {
             val line = raw.uppercase()
-            if (Regex("\\(?[0-9]{3}\\)?[- ]?[0-9]{3}-[0-9]{4}").containsMatchIn(line)) continue // phone number
+            if (Regex("\\(?[0-9]{3}\\)?[- ]?[0-9]{3}-[0-9]{4}").containsMatchIn(line)) return null // phone number
             NUM_MDY.find(line)?.let { m ->
                 val mo = m.groupValues[1].toInt()
                 val yr = year(m.groupValues[3])
@@ -74,10 +82,10 @@ object SidDate {
     }
 
     /**
-     * A SID date before 1980, read from a title card: flagged by the spec as probably the original song's year
+     * A SID date before 1982 (the C64 came out in 1982), read from a title card: flagged by the spec as probably the original song's year
      * (Sidplayer arrangements come later), so players don't credit the arrangement with it.
      */
-    fun isSuspect(sd: String): Boolean = sd.take(4).toIntOrNull()?.let { it < 1980 } ?: false
+    fun isSuspect(sd: String): Boolean = sd.take(4).toIntOrNull()?.let { it < 1982 } ?: false
 
     private fun year(s: String): Int? = when (s.length) {
         2 -> twoDigit(s.toInt())

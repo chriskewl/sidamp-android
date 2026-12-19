@@ -557,7 +557,7 @@ class SongRepository(val appContext: Context) {
     }
 
     /** Bump when the way songs are read from files changes, so a rescan reads every folder again. */
-    private val SCAN_RULES = 2
+    private val SCAN_RULES = 3
 
     /** Fingerprints of scanned folders (their files' names, sizes and dates), kept with the library index. */
     @Volatile private var folderStamps: Map<String, String> = emptyMap()
@@ -1136,8 +1136,8 @@ object SongCredits {
     fun sidDate(details: ActiveSongDetails): String? =
         (details.saxSong.tags["SD"]?.let { SidDate.normalize(it) }
             ?: SidDate.fromCard(details.musCredits.map { it.plainText }))
-            // A date before 1980 is probably the original song's year (spec). Files can't tell a typed SD from one
-            // filled in from the card, so, like cgsc-indexer, any SD before 1980 is flagged: the credit line leaves
+            // A date before 1982 is probably the original song's year (spec). Files can't tell a typed SD from one
+            // filled in from the card, so, like cgsc-indexer, any SD before 1982 is flagged: the credit line leaves
             // it out (the Info tab still lists it, marked).
             ?.takeUnless { SidDate.isSuspect(it) }
             ?.let { SidDate.display(it) }

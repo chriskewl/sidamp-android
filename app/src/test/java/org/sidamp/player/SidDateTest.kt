@@ -47,9 +47,16 @@ class SidDateTest {
         assertEquals("1985-01", SidDate.normalize("1/85"))
     }
 
-    @Test fun datesBefore1980AreSuspect() {
+    @Test fun datesBefore1982AreSuspect() {
         assertEquals(true, SidDate.isSuspect("1958"))
         assertEquals(false, SidDate.isSuspect("1987-03"))
+        assertEquals(true, SidDate.isSuspect("1981-06"))
+        assertEquals(false, SidDate.isSuspect("1982"))
+    }
+
+    @Test fun aC64EraDateWinsOverAnEarlierOne() {
+        assertEquals("1987-03", SidDate.fromCard(listOf("(C) 1958 ATLANTIC", "SID BY DC STAR 3/87")))
+        assertEquals("1958", SidDate.fromCard(listOf("(C) 1958 ATLANTIC")))
     }
 
     @Test fun display() {
