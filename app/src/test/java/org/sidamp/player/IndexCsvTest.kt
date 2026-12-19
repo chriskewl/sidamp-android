@@ -68,4 +68,41 @@ class IndexCsvTest {
         assertNotNull(p); assertEquals(SaxPicture.KOALA_SIZE, p!!.second.size)
         assertNull(C64PicFile.normalize(ByteArray(300), "x.pic"))
     }
+
+    // index.tsv (cgsc-indexer 1.0R3 on): tabs, no quoting, columns found by name in their new order.
+    private val tsv = "\uFEFFFILE\tSOURCE\tPARTS\tLYRICS\tLN\tME\tTI\tAR\tAN\tIDX\tMATCH\tCO\tPIC\tCROP\r\n" +
+        "Heroes\tMUS\t2\t1\t9000\t8990\t\"Heroes\"\tDavid Bowie\tDC Star\t12\tauto\tBowie, David\tHeroes.pic\t2\r\n" +
+        "Short\tMUS\t1\t0\t600\r\n" +
+        "C64Made\tMUS\t1\t0\t1200\t1180\tMy Title\tMy Artist\tSomeone\t0\t\r\n" +
+        "Anthem\tSAX\t2\t1\t3840\t3816\tSIDAmp Anthem\tChris Kewl\t\t1\tauto\r\n"
+
+    @Test fun tsvTakesFieldsAsTheyAre() {
+        val rows = IndexCsv.parse(tsv.toByteArray(), tsv = true)
+        assertEquals(setOf("heroes", "short", "c64made"), rows.keys)
+        val h = rows.getValue("heroes")
+        assertEquals("\"Heroes\"", h.tags["TI"])
+        assertEquals("Bowie, David", h.tags["CO"])
+        assertEquals("DC Star", h.tags["AN"])
+        assertEquals(9000, h.lengthTicks)
+        assertEquals(8990, h.musicEndTicks)
+        assertEquals("Heroes.pic", h.pictureFile)
+        assertEquals(2, h.crop)
+    }
+
+    @Test fun tsvShortLinesAreBlank() {
+        val s = IndexCsv.parse(tsv.toByteArray(), tsv = true).getValue("short")
+        assertEquals(600, s.lengthTicks)
+        assertNull(s.musicEndTicks)
+        assertTrue(s.tags.isEmpty())
+    }
+
+    @Test fun rowsTheC64WroteAreUnverified() {
+        val s = IndexCsv.parse(tsv.toByteArray(), tsv = true).getValue("c64made")
+        // IDX 0 with a blank MATCH: title, artist and timing only (not the arranger), no picture or MD5.
+        assertEquals(mapOf("TI" to "My Title", "AR" to "My Artist"), s.tags)
+        assertEquals(1200, s.lengthTicks)
+        assertEquals(1180, s.musicEndTicks)
+        assertNull(s.pictureFile)
+        assertNull(s.musMd5)
+    }
 }

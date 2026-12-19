@@ -3,12 +3,16 @@ package org.sidamp.player.format
 import java.security.MessageDigest
 
 /**
- * cgsc-indexer's `index.csv` (github.com/chriskewl/cgsc-indexer, docs/INDEX-CSV.md): one row per song in a
- * folder, with columns named after the .SAX tags. SIDAmp only reads it; cgsc-indexer is the one tool that writes it.
- * Used for loose .MUS songs only (a .SAX carries its own tags).
+ * cgsc-indexer's folder index (github.com/chriskewl/cgsc-indexer, docs/INDEX-TSV.md): one row per song in a
+ * folder, with columns named after the .SAX tags. SIDAmp only reads it; cgsc-indexer (and, for folders without
+ * one, SIDAmp on the C64) writes it. Used for loose .MUS songs only (a .SAX carries its own tags).
+ *
+ * Since cgsc-indexer 1.0R3 the file is tab-separated, `index.tsv`; older collections still have `index.csv`.
+ * A folder's `index.tsv` wins; `index.csv` is read only when there is no `index.tsv`. Names match exactly.
  */
 object IndexCsv {
-    const val FILE_NAME = "index.csv"
+    const val TSV_NAME = "index.tsv"
+    const val CSV_NAME = "index.csv"
 
     /** The .SAX tags a row can fill in. */
     val TAG_COLUMNS = listOf("TI", "AR", "AL", "YR", "RD", "SD", "GN", "BP", "CO", "LY", "AN", "SY", "TK")
@@ -31,9 +35,13 @@ object IndexCsv {
         val partFiles: List<String> = emptyList()
     )
 
-    /** Rows of loose .MUS songs, keyed by the lower-case file name without extension (`FILE`). */
-    fun parse(bytes: ByteArray): Map<String, Song> {
-        val rows = readCsv(String(bytes, Charsets.UTF_8).removePrefix("﻿"))
+    /**
+     * Rows of loose .MUS songs, keyed by the lower-case file name without extension (`FILE`). [tsv] = the file is
+     * `index.tsv` (tab-separated, no quoting); else `index.csv`. Columns are found by their header name, never by place.
+     */
+    fun parse(bytes: ByteArray, tsv: Boolean = false): Map<String, Song> {
+        val text = String(bytes, Charsets.UTF_8).removePrefix("\uFEFF")
+        val rows = if (tsv) readTsv(text) else readCsv(text)
         if (rows.isEmpty()) return emptyMap()
         val header = rows.first().map { it.trim().uppercase() }
         val col = header.withIndex().associate { (i, h) -> h to i }
@@ -47,8 +55,11 @@ object IndexCsv {
             // A match still to review (or none found) may have thin tags: keep its title (always set) and let
             // the song's own title card fill in the rest.
             val match = cell("MATCH").lowercase()
-            val trusted = match.isEmpty() || match in GOOD_MATCHES
-            val tags = TAG_COLUMNS.filter { trusted || it == "TI" }
+            // IDX 0 = a row SIDAmp on the C64 wrote in a folder that had no index: unverified, with a blank MATCH
+            // that means nothing. Use only its title, artist and timing until the indexer fills it in.
+            val fromC64 = cell("IDX") == "0"
+            val trusted = !fromC64 && (match.isEmpty() || match in GOOD_MATCHES)
+            val tags = TAG_COLUMNS.filter { trusted || it == "TI" || (fromC64 && it == "AR") }
                 .mapNotNull { t -> cell(t).takeIf { it.isNotEmpty() }?.let { t to it.take(64) } }.toMap()
                 // A typed SID date like 01/1989 becomes the spec's 1989-01 (dropped if it holds no year).
                 .let { m -> m["SD"]?.let { sd -> val n = SidDate.normalize(sd); if (n != null) m + ("SD" to n) else m - "SD" } ?: m }
@@ -56,10 +67,10 @@ object IndexCsv {
                 tags = tags,
                 lengthTicks = cell("LN").toIntOrNull()?.takeIf { it > 0 },
                 musicEndTicks = cell("ME").toIntOrNull()?.takeIf { it > 0 },
-                pictureFile = cell("PIC").takeIf { it.isNotEmpty() && !it.startsWith("(") },
+                pictureFile = if (fromC64) null else cell("PIC").takeIf { it.isNotEmpty() && !it.startsWith("(") },
                 crop = cell("CROP").toIntOrNull()?.takeIf { it in 0..2 } ?: 0,
-                musMd5 = cell("MUS_MD5").lowercase().takeIf { it.length == 32 },
-                partFiles = cell("PART_FILES").split(';').map { it.trim() }.filter { it.isNotEmpty() }
+                musMd5 = if (fromC64) null else cell("MUS_MD5").lowercase().takeIf { it.length == 32 },
+                partFiles = if (fromC64) emptyList() else cell("PART_FILES").split(';').map { it.trim() }.filter { it.isNotEmpty() }
             )
         }
         return out
@@ -71,6 +82,13 @@ object IndexCsv {
         val got = MessageDigest.getInstance("MD5").digest(musBytes).joinToString("") { "%02x".format(it) }
         return got == want
     }
+
+    /**
+     * The .tsv: lines split on LF (a trailing CR trimmed), fields on TAB, no quoting at all (a field that starts or
+     * ends with a quote keeps it: "Heroes" is a title with its quotes). A short line's missing fields are blank.
+     */
+    fun readTsv(text: String): List<List<String>> =
+        text.split('\n').map { it.removeSuffix("\r") }.filter { it.isNotBlank() }.map { it.split('\t') }
 
     /** RFC 4180-style CSV: quoted fields with "" escapes, commas and line breaks inside quotes, CRLF or LF. */
     fun readCsv(text: String): List<List<String>> {

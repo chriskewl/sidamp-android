@@ -557,7 +557,7 @@ class SongRepository(val appContext: Context) {
     }
 
     /** Bump when the way songs are read from files changes, so a rescan reads every folder again. */
-    private val SCAN_RULES = 1
+    private val SCAN_RULES = 2
 
     /** Fingerprints of scanned folders (their files' names, sizes and dates), kept with the library index. */
     @Volatile private var folderStamps: Map<String, String> = emptyMap()
@@ -589,8 +589,13 @@ class SongRepository(val appContext: Context) {
             return
         }
         // cgsc-indexer's tags for this folder's loose .MUS songs (read only; never written here).
-        val csvRows: Map<String, IndexCsv.Song> = byLowerName[IndexCsv.FILE_NAME]?.let { doc ->
-            runCatching { appContext.contentResolver.openInputStream(doc.uri)?.use { IndexCsv.parse(it.readBytes()) } }.getOrNull()
+        // index.tsv (cgsc-indexer 1.0R3 on) wins; index.csv only when there is none. Names match exactly.
+        val indexTsv = files.firstOrNull { it.name == IndexCsv.TSV_NAME }
+        val indexDoc = indexTsv ?: files.firstOrNull { it.name == IndexCsv.CSV_NAME }
+        val csvRows: Map<String, IndexCsv.Song> = indexDoc?.let { doc ->
+            runCatching {
+                appContext.contentResolver.openInputStream(doc.uri)?.use { IndexCsv.parse(it.readBytes(), tsv = doc === indexTsv) }
+            }.getOrNull()
         }.orEmpty()
 
         for (child in children) {

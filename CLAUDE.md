@@ -78,8 +78,14 @@ Retro: one text size everywhere, as on a real C64 (14 px in the Settings mockups
 - App (launcher) icon: **B, the C64 bolt on black** (decided 2026-12-07), whatever the theme.
 - Wordmark is "SIDAmp" (not SIDAMP). Song names: setting Title Case (default) / As written, display only.
 
-## index.csv (cgsc-indexer)
-- A folder's `index.csv` (github.com/chriskewl/cgsc-indexer, `docs/INDEX-CSV.md`) gives tags for its loose .MUS
+## index.tsv / index.csv (cgsc-indexer)
+- **Since cgsc-indexer 1.0R3 (2026-12-19) the files are tab-separated:** `index.tsv` (and `folders.tsv`); the indexer
+  converts old .csv files and deletes them. The app reads `index.tsv` first, else `index.csv` (exact lower-case names).
+  TSV: BOM skipped, lines on LF (trailing CR trimmed), fields on TAB, **no quoting** (`"Heroes"` keeps its quotes),
+  short lines blank-filled. Columns by header name only (order changed: FILE, SOURCE, PARTS, LYRICS, LN, ME, TI, AR, AN
+  first). Rows with `IDX` = 0 were written by SIDAmp on the C64 in a folder with no index: unverified, blank MATCH
+  means nothing; use only TI, AR, LN, ME. Spec: cgsc-indexer `docs/INDEX-TSV.md`.
+- A folder's index (github.com/chriskewl/cgsc-indexer) gives tags for its loose .MUS
   songs: read only, never written here. Row = `FILE` (the .MUS name, any case); `SOURCE=SAX` rows are skipped (a
   .SAX's own tags rule). Filled tags (TI AR AL YR GN BP CO LY AN SY TK) win over the title card; blank ones fall back.
   `LN`/`ME` set the length and gapless end; `PIC` names the picture (.PIC/.PGG/.PJJ, trimmed/unpacked by
