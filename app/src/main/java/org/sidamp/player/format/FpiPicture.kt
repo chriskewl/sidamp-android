@@ -1,5 +1,9 @@
 package org.sidamp.player.format
 
+// NOTE (2026-12-21): the C64U full-color format is Aleksi Eeben's Upic (384 x 256, raw 49,152-byte .upic + .vpl
+// palette); .FPI is only Run Stop Restored's wrapper around the same pixels. The .SAX PU section will hold Upic data
+// once its exact layout is settled with Upic's own notes (all three SIDAmps follow it). Until then this reads the
+// .FPI layout of the 2026-12-11 spec. Credit Aleksi Eeben wherever these pictures are shown, imported or made.
 /**
  * A C64U picture as an .FPI file (Chris Kewl's converter), as a .SAX's PU section holds it (spec of 2026-12-11):
  * - Header, 16 bytes: "FPIC", version (1), flags, width (384, low byte first), height (256, low byte first),

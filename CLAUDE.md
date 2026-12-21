@@ -32,9 +32,16 @@ Retro: one text size everywhere, as on a real C64 (14 px in the Settings mockups
   included). `FL` bits 0-2 = parts - 1, bits 3-4 = video (01 PAL, 10 NTSC), bit 5 = has lyrics. `WD` = the
   .WDS. `PI` = picture: type byte (1 Koala 10,003 bytes, 2 Doodle 9,218), then a **crop byte** (square album
   art: 0 middle, 1 left, 2 right), then the file. Files from before the crop byte are skipped (re-save them).
-  `PU` = C64U picture: **spec changed 2026-12-11**: type 128 = an .FPI file byte for byte (16-byte "FPIC" header, flags 3 =
-  48-byte palette follows, then 49,152 pixel bytes in 192 columns of 256 rows, low nibble = left pixel; maybe 304 trailing
-  bytes). Read by `format/FpiPicture.kt` (since 2026-12-13; type 129+ reserved, skipped). Android uses PU, else PI, for art. `MX` = one byte per part (0 default, 1 left, 2 right, 3 center; the app honors it).
+  `PU` = C64U picture. **Correction (SIDAmp C64 chat, 2026-12-21): the C64U full-color format is Aleksi Eeben's Upic**
+  (384 x 256, a raw 49,152-byte `.upic` file plus a `.vpl` palette). `.FPI` is NOT the format: it is only Run Stop
+  Restored's wrapper around the same pixels (its own 16-byte "FPIC" header, palette and stock-color fallback table);
+  anything here that says "FPI" means Upic. PU (types 128/129 + crop byte) is to hold Upic data (pixels + palette),
+  not an .FPI file byte for byte. **Don't change the PU code or the spec yet:** the exact layout (pixel order, how the
+  .vpl palette is stored) is settled once Chris has Upic's own notes, and all three SIDAmps follow that one layout.
+  Until then the app still reads PU type 128 as an .FPI (the 2026-12-11 spec: 16-byte header, flags 3 = 48-byte
+  palette, 49,152 pixel bytes in 192 columns of 256 rows, low nibble = left pixel) in `format/FpiPicture.kt`.
+  **Credit Aleksi Eeben (Upic) wherever the app shows, imports or makes these pictures.** Koala/Doodle (.PIC, PI)
+  are not affected. Android uses PU, else PI, for art. `MX` = one byte per part (0 default, 1 left, 2 right, 3 center; the app honors it).
   Tags (TI AR AL YR RD SD GN BP CO LY AN SY TK) are ASCII, up to 64 bytes. Skip unknown sections;
   refuse an unknown section whose first letter has bit 7 set; never drop unknown sections when rewriting.
 - **Library, disk images and .SID:** follow `docs/LIBRARY-AND-SID.md` (shared with SIDAmp Desktop: folders,
